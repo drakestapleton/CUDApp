@@ -1,0 +1,34 @@
+== before 2026-11-18T17:48:02Z
+uptime:  11:48:02 up 23:28, 13 users,  load average: 23.13, 26.24, 28.65
+nproc: 20
+pinned core 12:  12 2808.0000 Cortex-A725
+kernel: Linux 7.0.0-1019-nvidia aarch64
+busy over 2 s: cpu0:74% cpu1:74% cpu2:65% cpu3:61% cpu4:99% cpu5:100% cpu6:100% cpu7:100% cpu8:100% cpu9:100% cpu10:67% cpu11:67% cpu12:100% cpu13:64% cpu14:62% cpu15:100% cpu16:100% cpu17:62% cpu18:80% cpu19:100%
+top consumers:
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 519817 drakest+  39  19 1689032 467872    304 R 100.0   0.4   0:04.39 ollm
+  47115 drakest+  30  10   19116  17800   1100 R 100.0   0.0   5:14.98 codegen+
+ 285977 drakest+  30  10    2580   1504   1120 R 100.0   0.0   2:32.24 codegen+
+2683960 drakest+  30  10   19120  17892   1144 R 100.0   0.0  19:07.45 codegen+
+ 185717 drakest+  39  19 1689032 529336    304 R 100.0   0.4   3:44.08 ollm
+ 493773 drakest+  20   0   12.0g  11.8g   9.2g R 100.0   9.7   0:15.06 aien-se+
+ 495679 drakest+  39  19 1689032 526164    304 R 100.0   0.4   0:07.62 ollm
+ 522667 drakest+  39  19 1689032 423552    304 R 100.0   0.3   0:02.80 ollm
+   2781 drakest+  25   5  991152  36144   9192 S  54.5   0.0 222:56.57 python3
+== after 2026-11-18T17:48:55Z
+uptime:  11:48:55 up 23:29, 13 users,  load average: 23.32, 25.72, 28.33
+nproc: 20
+pinned core 12:  12 2808.0000 Cortex-A725
+kernel: Linux 7.0.0-1019-nvidia aarch64
+busy over 2 s: cpu0:74% cpu1:62% cpu2:75% cpu3:54% cpu4:99% cpu5:100% cpu6:100% cpu7:100% cpu8:100% cpu9:100% cpu10:71% cpu11:68% cpu12:73% cpu13:72% cpu14:100% cpu15:100% cpu16:100% cpu17:64% cpu18:68% cpu19:100%
+top consumers:
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 605194 drakest+  30  10 7785048 306616  67632 R 157.1   0.2   0:01.56 omp
+ 600174 drakest+  39  19 1689032 390332    304 R 100.0   0.3   0:04.53 ollm
+  47115 drakest+  30  10   19116  17800   1100 R  92.9   0.0   6:08.48 codegen+
+ 185717 drakest+  39  19 1689032 529336    304 R  92.9   0.4   4:37.35 ollm
+ 585900 drakest+  39  19 1689032 521648    304 R  92.9   0.4   0:16.13 ollm
+ 606106 drakest+  30  10   94236  57892  18524 R  92.9   0.0   0:00.73 cc1
+ 606588 drakest+  30  10  329856  23924  20812 R  92.9   0.0   0:00.15 git
+ 285977 drakest+  30  10    2580   1504   1120 R  85.7   0.0   3:25.52 codegen+
+2683960 drakest+  30  10  150196  17940   1144 R  85.7   0.0  20:01.03 codegen+

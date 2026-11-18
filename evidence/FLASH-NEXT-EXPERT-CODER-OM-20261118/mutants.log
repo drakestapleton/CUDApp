@@ -1,0 +1,19 @@
+bash tests/coder/mutants.sh "/home/drakestapleton/work/lanes/flash-next/omc-pin/omc" "/tmp/erc/ev2/run/expert-coder-mutants"
+baseline: ERC1 SYNTHETIC PASS 127 checks
+MUTANT-CAUGHT final-state check removed: ERC1 SYNTHETIC FAIL 1 of 127 checks
+MUTANT-CAUGHT leftover-bytes check removed: ERC1 SYNTHETIC FAIL 2 of 127 checks
+MUTANT-CAUGHT stream-exhausted check removed: ERC1 SYNTHETIC FAIL 2 of 127 checks
+MUTANT-CAUGHT state range checks removed: ERC1 SYNTHETIC FAIL 2 of 127 checks
+MUTANT-CAUGHT header CRC compare removed: ERC1 SYNTHETIC FAIL 8 of 127 checks
+MUTANT-CAUGHT frequency-sum check removed: ERC1 SYNTHETIC FAIL 1 of 127 checks
+MUTANT-CAUGHT offset checks removed: ERC1 SYNTHETIC FAIL 4 of 127 checks
+MUTANT-CAUGHT total-length check removed: ERC1 SYNTHETIC FAIL 4 of 127 checks
+MUTANT-CAUGHT row CRC-16 compare removed: ERC1 SYNTHETIC FAIL 7 of 127 checks
+MUTANT-CAUGHT matrix CRC-32 compare removed: ERC1 SYNTHETIC FAIL 1 of 127 checks
+MUTANT-CAUGHT encoder renormalisation bound wrong: ERC1 SYNTHETIC FAIL 13 of 99 checks
+MUTANT-CAUGHT decoder drops the slot bias: ERC1 SYNTHETIC FAIL 17 of 87 checks
+MUTANT-CAUGHT encoder uses another cumulative frequency: ERC1 SYNTHETIC FAIL 16 of 87 checks
+MUTANT-CAUGHT CRC-16 polynomial changed: ERC1 SYNTHETIC FAIL 1 of 127 checks
+MUTANT-CAUGHT CRC-32 polynomial changed: ERC1 SYNTHETIC FAIL 14 of 127 checks
+MUTANT-CAUGHT header CRC covers one byte less in the encoder: ERC1 SYNTHETIC FAIL 22 of 75 checks
+ERC1 MUTANTS PASS 16 of 16 caught

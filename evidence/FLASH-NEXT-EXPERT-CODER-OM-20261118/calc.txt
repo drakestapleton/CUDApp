@@ -1,0 +1,114 @@
+# every figure is an aien-calc eval. Inputs: 120795955200 B routed-expert weights (evidence/FLASH-NEXT-WEIGHT-WASTE-20261118/inventory.json), 1638400 B per matrix (640x2560 or 2560x640, one third of them down_proj).
+# sample sums from real/summary.txt: raw=58982400 erc=48746195 prototype=48652595. Whole-model lines are MODELED: they scale the 36-matrix sample, they are not measured.
+--- aien-calc eval 120795955200/1638400
+expr    (/ 120795955200 1638400)
+value   73728
+decimal 73728 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:4133d0c0f282f6a34cefb2e343331e6d7f234eca97b0db2bbcd2625c2f50150d
+--- aien-calc eval 120795955200/1073741824
+expr    (/ 120795955200 1073741824)
+value   225/2
+decimal 112.5 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:80c10ed5a3d3f5065fca1aaf7875b84bcd0a6351961aefb55622d3402d11f735
+--- aien-calc eval (120795955200/1638400/3*(40+2*2560)+120795955200/1638400/3*2*(40+2*640))
+expr    (+ (* (/ (/ 120795955200 1638400) 3) (+ 40 (* 2 2560))) (* (* (/ (/ 120795955200 1638400) 3) 2) (+ 40 (* 2 640))))
+value   191692800
+decimal 191692800 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:2112307ef4bfce6d30608fb035eca6b11b089a4af25ebf2ef91bf30d83c6a59f
+--- aien-calc eval (120795955200/1638400/3*(2*2560)+120795955200/1638400/3*2*(2*640))
+expr    (+ (* (/ (/ 120795955200 1638400) 3) (* 2 2560)) (* (* (/ (/ 120795955200 1638400) 3) 2) (* 2 640)))
+value   188743680
+decimal 188743680 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:2737448a90410f216fc141b8433067a85f9aa9f46603dcff676e7d3dd85b0890
+--- aien-calc eval (120795955200/1638400/3*(40+2*2560)+120795955200/1638400/3*2*(40+2*640))/1073741824
+expr    (/ (+ (* (/ (/ 120795955200 1638400) 3) (+ 40 (* 2 2560))) (* (* (/ (/ 120795955200 1638400) 3) 2) (+ 40 (* 2 640)))) 1073741824)
+value   2925/16384
+decimal 0.17852783203125 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:48004f69175becc015ce696c836b325fba9662bc0be2a2d078947114a725a5ba
+--- aien-calc eval (120795955200/1638400/3*(2*2560)+120795955200/1638400/3*2*(2*640))/1073741824
+expr    (/ (+ (* (/ (/ 120795955200 1638400) 3) (* 2 2560)) (* (* (/ (/ 120795955200 1638400) 3) 2) (* 2 640))) 1073741824)
+value   45/256
+decimal 0.17578125 (exact)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:9f9469a160f20302a148ba60a3a7b9281d6d23080ead0df356cf7f2a9d08e313
+--- aien-calc eval 120795955200*48746195/58982400/1073741824
+expr    (/ (/ (* 120795955200 48746195) 58982400) 1073741824)
+value   48746195/524288
+decimal 92.975988388061523438 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:16dfc7e1453fde71f39e25ef8d8f48461e993b4af439358e6bd20f9d33a8cc3b
+--- aien-calc eval 120795955200*48652595/58982400/1073741824
+expr    (/ (/ (* 120795955200 48652595) 58982400) 1073741824)
+value   48652595/524288
+decimal 92.797460556030273438 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:66059c60d61b4c93b58e343adaeebfdaa7b4fc559086e5e1bcb87515c2be7c1a
+--- aien-calc eval (48746195-48652595)/48652595*100
+expr    (* (/ (- 48746195 48652595) 48652595) 100)
+value   1872000/9730519
+decimal 0.19238439388484827993 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:313db45e0e7c5e4506c65bca019538721730f41911f492d12b3dc4f6c6009a37
+--- aien-calc eval 48746195/58982400
+expr    (/ 48746195 58982400)
+value   9749239/11796480
+decimal 0.82645323011610243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:44ef412e0dd7b3d9f1456a37231062910bacfa6e98c6b709e09d8a512fea86ca
+--- aien-calc eval 48652595/58982400
+expr    (/ 48652595 58982400)
+value   9730519/11796480
+decimal 0.82486631605360243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:c98a56b33f9aea0ee72ae1aecab6486542122d916df51c49d2a2a2b6612bf266
+--- aien-calc eval (1-48746195/58982400)*100
+expr    (* (- 1 (/ 48746195 58982400)) 100)
+value   10236205/589824
+decimal 17.354676988389756944 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:04fd5035459b854d7234739416b5b8e2246f5f0dc909796e0b1b5b54c6d6b7b9
+--- aien-calc eval 202/136648*100
+expr    (* (/ 202 136648) 100)
+value   2525/17081
+decimal 0.14782506878988349628 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:9aaa1f21503175ee07d8fce0b0b64650ad897d272264c930c62b330842ee0878
+--- aien-calc eval 197/135368*100
+expr    (* (/ 197 135368) 100)
+value   4925/33842
+decimal 0.14552922404113232078 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:06945ca17c826f2611c9272c7e1b91ae07cffcad963a3c46d260dcc2311fac94
+--- aien-calc eval 136648/202
+expr    (/ 136648 202)
+value   68324/101
+decimal 676.47524752475247525 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:8ae1b1ba464c75a2737499b5df8f58cd5b19c9b91b39f5be63a6ecd85992ca34
+--- aien-calc eval 135368/197
+expr    (/ 135368 197)
+value   135368/197
+decimal 687.14720812182741117 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:ecf4093f44a7273138b24093267f0c1f073a813058740229c29d873e629590fd

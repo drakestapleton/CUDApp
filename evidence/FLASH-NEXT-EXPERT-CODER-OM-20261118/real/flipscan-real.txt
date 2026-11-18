@@ -1,0 +1,2 @@
+gate 8x2560: flips=136648 rans_only_undetected=202 rans_only_undetected_wrong_output=202 checked_undetected=0 checked_undetected_wrong_output=0 code_14=136648 first_undetected_row=0 byte_in_stream=22 bit=0
+down 32x640: flips=135368 rans_only_undetected=197 rans_only_undetected_wrong_output=197 checked_undetected=0 checked_undetected_wrong_output=0 code_14=135368 first_undetected_row=0 byte_in_stream=253 bit=0

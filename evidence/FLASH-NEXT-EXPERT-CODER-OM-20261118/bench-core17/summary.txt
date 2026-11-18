@@ -1,0 +1,19 @@
+rans_only model.language_model.layers.12.mlp.experts.7.gate_proj.weight min=194859911 median=196074310 max=196341433 bytes_per_s
+rans_only model.language_model.layers.12.mlp.experts.7.up_proj.weight min=195246218 median=195905523 max=196109754 bytes_per_s
+rans_only model.language_model.layers.12.mlp.experts.7.down_proj.weight min=192616353 median=195452363 max=195565631 bytes_per_s
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.gate_proj.weight min=142033023 median=142245056 max=142311349 bytes_per_s
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.up_proj.weight min=141886741 median=142255583 max=142473140 bytes_per_s
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.down_proj.weight min=141789138 median=141971589 max=142083632 bytes_per_s
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.gate_proj.weight min=111296589 median=111536674 max=111599455 bytes_per_s
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.up_proj.weight min=111019207 median=111435918 max=111602167 bytes_per_s
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.down_proj.weight min=111247945 median=111299730 max=111375028 bytes_per_s
+--- MB/s (10^6 bytes per second) of the median run, aien-calc
+rans_only model.language_model.layers.12.mlp.experts.7.gate_proj.weight median 196.07431 (exact) MB/s  (calc:d0b49461f8928390944e5a1e89645b7b5bc19f349a2f51826c554eba0d750c74)
+rans_only model.language_model.layers.12.mlp.experts.7.up_proj.weight median 195.905523 (exact) MB/s  (calc:b8d23a7ef5d827d2f1d3379e3b60f8f542eedfcf2bc2aca00c5f9271919c364c)
+rans_only model.language_model.layers.12.mlp.experts.7.down_proj.weight median 195.452363 (exact) MB/s  (calc:a6d65ab169850e39e8ca23fc9f8ca52b6966f9fda2463aab90b6e854cab7ac73)
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.gate_proj.weight median 142.245056 (exact) MB/s  (calc:1b5ea6a9807719152c2f230feaae22de862f135072daf490f29a5d8ab36d7576)
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.up_proj.weight median 142.255583 (exact) MB/s  (calc:3bf77047d9f72b2f495252bc97c625717f0cb004a2979770a9b2f99117fff9c1)
+row_crc16_and_rans model.language_model.layers.12.mlp.experts.7.down_proj.weight median 141.971589 (exact) MB/s  (calc:750953736e1147bf5936bb5740f256e74cebe3224679807e46da429f9a0b5920)
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.gate_proj.weight median 111.536674 (exact) MB/s  (calc:87408f045c836c14d366adddcbde88c5c8f3b50278251397326d8dea54117a2b)
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.up_proj.weight median 111.435918 (exact) MB/s  (calc:f0caeaadd543e0a6f9c7ba4b23c0b45100cdc773a986030dd65353940799d167)
+row_crc16_rans_matrix_crc32 model.language_model.layers.12.mlp.experts.7.down_proj.weight median 111.29973 (exact) MB/s  (calc:9998268c28036d84c20284f3348793deed3eaacf48934ee61439056a9518b96b)

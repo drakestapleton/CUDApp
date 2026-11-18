@@ -1,0 +1,138 @@
+bash tests/coder/synthetic.sh "/home/drakestapleton/work/lanes/flash-next/omc-pin/omc" "/tmp/erc/ev2/run/expert-coder"
+PASS s11a: 1x1 decode is byte-identical
+PASS s11a: coded_bytes printed equals file size (562)
+PASS s11a: file = 552 + 6 rows + stream bytes
+PASS s11a: matrix_crc32 equals the gzip trailer CRC32 (d202ef8d)
+PASS s11a: decode-row alone equals the raw row (every 1-th row)
+PASS s11c: 1x1 decode is byte-identical
+PASS s11c: coded_bytes printed equals file size (562)
+PASS s11c: file = 552 + 6 rows + stream bytes
+PASS s11c: matrix_crc32 equals the gzip trailer CRC32 (fa005713)
+PASS s11c: decode-row alone equals the raw row (every 1-th row)
+PASS s1x4096: 1x4096 decode is byte-identical
+PASS s1x4096: coded_bytes printed equals file size (866)
+PASS s1x4096: file = 552 + 6 rows + stream bytes
+PASS s1x4096: matrix_crc32 equals the gzip trailer CRC32 (1c00f10d)
+PASS s1x4096: decode-row alone equals the raw row (every 1-th row)
+PASS s4096x1: 4096x1 decode is byte-identical
+PASS s4096x1: coded_bytes printed equals file size (41685)
+PASS s4096x1: file = 552 + 6 rows + stream bytes
+PASS s4096x1: matrix_crc32 equals the gzip trailer CRC32 (8a2457d5)
+PASS s4096x1: decode-row alone equals the raw row (every 43-th row)
+PASS s7x13: 7x13 decode is byte-identical
+PASS s7x13: coded_bytes printed equals file size (686)
+PASS s7x13: file = 552 + 6 rows + stream bytes
+PASS s7x13: matrix_crc32 equals the gzip trailer CRC32 (1ca0fc32)
+PASS s7x13: decode-row alone equals the raw row (every 1-th row)
+PASS s100z: 100x100 decode is byte-identical
+PASS s100z: coded_bytes printed equals file size (1552)
+PASS s100z: file = 552 + 6 rows + stream bytes
+PASS s100z: matrix_crc32 equals the gzip trailer CRC32 (4d3bca2e)
+PASS s100z: decode-row alone equals the raw row (every 1-th row)
+PASS s33x77: 33x77 decode is byte-identical
+PASS s33x77: coded_bytes printed equals file size (1179)
+PASS s33x77: file = 552 + 6 rows + stream bytes
+PASS s33x77: matrix_crc32 equals the gzip trailer CRC32 (bcdb443c)
+PASS s33x77: decode-row alone equals the raw row (every 1-th row)
+PASS s256u: 256x256 decode is byte-identical
+PASS s256u: coded_bytes printed equals file size (68527)
+PASS s256u: file = 552 + 6 rows + stream bytes
+PASS s256u: matrix_crc32 equals the gzip trailer CRC32 (9342a2bc)
+PASS s256u: decode-row alone equals the raw row (every 1-th row)
+PASS s50d: 50x50 decode is byte-identical
+PASS s50d: coded_bytes printed equals file size (1053)
+PASS s50d: file = 552 + 6 rows + stream bytes
+PASS s50d: matrix_crc32 equals the gzip trailer CRC32 (77311e5a)
+PASS s50d: decode-row alone equals the raw row (every 1-th row)
+PASS s200d: 200x200 decode is byte-identical
+PASS s200d: coded_bytes printed equals file size (2553)
+PASS s200d: file = 552 + 6 rows + stream bytes
+PASS s200d: matrix_crc32 equals the gzip trailer CRC32 (78cdd1da)
+PASS s200d: decode-row alone equals the raw row (every 1-th row)
+PASS s64k: 64x512 decode is byte-identical
+PASS s64k: coded_bytes printed equals file size (3520)
+PASS s64k: file = 552 + 6 rows + stream bytes
+PASS s64k: matrix_crc32 equals the gzip trailer CRC32 (0b2ed36d)
+PASS s64k: decode-row alone equals the raw row (every 1-th row)
+PASS s640x2560: 640x2560 decode is byte-identical
+PASS s640x2560: coded_bytes printed equals file size (126885)
+PASS s640x2560: file = 552 + 6 rows + stream bytes
+PASS s640x2560: matrix_crc32 equals the gzip trailer CRC32 (acd37f57)
+PASS s640x2560: decode-row alone equals the raw row (every 7-th row)
+PASS sall: 1x256 decode is byte-identical
+PASS sall: coded_bytes printed equals file size (818)
+PASS sall: file = 552 + 6 rows + stream bytes
+PASS sall: matrix_crc32 equals the gzip trailer CRC32 (29058c73)
+PASS sall: decode-row alone equals the raw row (every 1-th row)
+PASS uniform bytes do not shrink (256x256 coded >= raw)
+PASS skewed bytes do shrink (64x512 coded < raw)
+PASS encode at a byte offset equals encode of the slice
+PASS no arguments exit 2
+PASS ROWS 0 exit 2
+PASS raw shorter than ROWS*COLS exit 4
+PASS missing input exit 4
+PASS ROW past the last row exit 2
+PASS OFFSET beyond a signed file offset exit 2 (not a trap)
+PASS ROWS * COLS beyond a signed file offset exit 2 (not a trap)
+PASS COLS that is not a number exit 2
+PASS ROWS 2^32 exit 2
+rows=64 cols=512 matrix_crc32=0b2ed36d
+OK
+PASS undamaged copy decodes
+PASS empty file (exit 3, erc: refused TRUNC)
+PASS random bytes (exit 3, erc: refused MAGIC)
+PASS stream bit flip (row 20), decode-row (exit 3, erc: refused ROWCRC row 20)
+PASS stream bit flip (row 20), decode (exit 3, erc: refused ROWCRC row 20)
+PASS decode left no output file after the refusal
+PASS rows other than 20 still decode to their original bytes after the flip
+PASS all other rows' streams replaced by noise: row 20 alone decodes to its original bytes
+PASS the same file, whole-matrix decode (exit 3, erc: refused ROWCRC row 0)
+PASS first stream byte bit flip (exit 3, erc: refused ROWCRC row 20)
+PASS last stream byte bit flip (exit 3, erc: refused ROWCRC row 20)
+PASS state 0xffffffff (exit 3, erc: refused STATE row 20)
+PASS state 2^23 - 1 (exit 3, erc: refused STATE row 20)
+PASS stream one byte short (exit 3, erc: refused EXHAUST row 20)
+PASS stream one byte long (exit 3, erc: refused LEFTOVER row 20)
+PASS a stream bit flip exists that only the final-state check refuses (FINAL)
+PASS row CRC-16 entry changed, header CRC recomputed (exit 3, erc: refused ROWCRC row 20)
+PASS frequency table bit flip (exit 3, erc: refused HDRCRC)
+PASS frequency table bit flip, decode-row (exit 3, erc: refused HDRCRC)
+PASS frequency table bit flip, info (exit 3, erc: refused HDRCRC)
+PASS row offset bit flip (exit 3, erc: refused HDRCRC)
+PASS row offset bit flip, decode-row (exit 3, erc: refused HDRCRC)
+PASS matrix CRC field bit flip (exit 3, erc: refused HDRCRC)
+PASS header CRC field bit flip (exit 3, erc: refused HDRCRC)
+PASS cols field bit flip (exit 3, erc: refused HDRCRC)
+PASS magic bit flip (exit 3, erc: refused MAGIC)
+PASS version 2 (exit 3, erc: refused VERSION)
+PASS flags nonzero (exit 3, erc: refused VERSION)
+PASS prob_bits 15 (exit 3, erc: refused FIELD)
+PASS rows 0 (exit 3, erc: refused FIELD)
+PASS total_len bit flip (exit 3, erc: refused LENGTH)
+PASS truncated by one byte (exit 3, erc: refused LENGTH)
+PASS truncated to half (exit 3, erc: refused LENGTH)
+PASS truncated inside the row table (exit 3, erc: refused TRUNC)
+PASS truncated inside the header (exit 3, erc: refused TRUNC)
+PASS one byte appended (exit 3, erc: refused LENGTH)
+PASS forged table, sum is not 2^14 (exit 3, erc: refused FREQ)
+PASS forged last offset +1 (exit 3, erc: refused OFFSET)
+PASS forged offset: stream of 3 bytes (exit 3, erc: refused OFFSET)
+PASS forged first offset not 0 (exit 3, erc: refused OFFSET)
+PASS forged offset: stream shorter than a state (exit 3, erc: refused OFFSET)
+PASS forged offset moved 5 bytes into the next stream, row CRCs kept (exit 3, erc: refused ROWCRC row 29)
+PASS forged offset moved 5 bytes into the next stream, row CRCs recomputed (exit 3, erc: refused LEFTOVER row 29)
+PASS forged table, count moved between two symbols, decode (exit 3, erc: refused EXHAUST row 0)
+PASS forged matrix CRC, decode (exit 3, erc: refused MATCRC)
+PASS forged matrix CRC: one row alone still decodes (the matrix CRC is a whole-matrix check)
+PASS CRC-32 of 123456789 is cbf43926 and CRC-16/CCITT-FALSE is 29b1
+PASS rows 2^32 - 1 in a small file (exit 3, erc: refused TRUNC)
+PASS cols 2^32 - 1 with valid CRCs (exit 3, erc: refused EXHAUST row 0)
+PASS 300 random single-bit damages: exit 0 or 3 only, every exit 0 has the original bytes (refused 295, accepted 5)
+PASS s64k: all 64 rows decoded one process each in shuffled order equal the raw matrix
+PASS s64k: all rows in reverse order equal the raw matrix
+PASS s256u: all 256 rows decoded one process each in shuffled order equal the raw matrix
+PASS s256u: all rows in reverse order equal the raw matrix
+  flipscan 16x1024: flips=9808 rans_only_undetected=1 rans_only_undetected_wrong_output=1 checked_undetected=0 checked_undetected_wrong_output=0 code_14=9808 first_undetected_row=15 byte_in_stream=7 bit=1
+PASS flipscan: with the row CRC no flipped stream bit is undetected
+PASS flipscan: with the row CRC no flipped stream bit gives a wrong row
+ERC1 SYNTHETIC PASS 133 checks

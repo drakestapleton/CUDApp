@@ -1,0 +1,22 @@
+fresh clone /tmp/erc/fresh2 of ~/work/lanes/flash-next/coder at ecff8cc35075e68ec36c622f9d9796dfdda484ec; git status --short lines: 0
+2026-11-18T17:36:29Z
+make test-expert-coder
+2026-11-18T17:36:29Z
+synthetic exit 0
+make test-expert-coder-mutants
+2026-11-18T17:36:48Z
+mutants exit 0
+make test-expert-coder-real EXPERT_CODER_OUT=/tmp/erc/ev2/real
+2026-11-18T17:39:05Z
+real exit 0
+bash tests/coder/bench.sh /home/drakestapleton/work/lanes/flash-next/omc-pin/omc /tmp/erc/ev2/bench-core6 6
+2026-11-18T17:39:36Z
+NOTE core 6 was held by another lane (queen pool-6.lock, ollm), the bench blocked on the flock and was stopped; rerun on free cores 17 (X925) and 12 (A725)
+bash tests/coder/bench.sh /home/drakestapleton/work/lanes/flash-next/omc-pin/omc /tmp/erc/ev2/bench-core17 17
+2026-11-18T17:47:16Z
+bench-core17 exit 0
+bash tests/coder/bench.sh /home/drakestapleton/work/lanes/flash-next/omc-pin/omc /tmp/erc/ev2/bench-core12 12
+2026-11-18T17:48:00Z
+bench-core12 exit 0
+make test-drift test-pin-sync
+drift-pin exit 0

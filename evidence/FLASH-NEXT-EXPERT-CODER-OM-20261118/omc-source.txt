@@ -1,0 +1,2 @@
+omega-mv 64d6db3bb8a0c6b4a4f5334b75191abf77c66ab9 Fri Nov 13 00:12:55 2026 -0600 Repin consumers to aperture compiler on full queue object base
+omc extracted with: git -C ~/git/omega-mv.git show 64d6db3bb8a0c6b4a4f5334b75191abf77c66ab9:seed/out/omc > omc ; chmod +x omc

@@ -80,6 +80,10 @@ check "encode at a byte offset equals encode of the slice" cmp -s "$W/off.erc" "
 "$ERC" encode "$W/s64k.raw" 0 64 513 "$W/x.erc" > /dev/null 2>&1; check "raw shorter than ROWS*COLS exit 4" [ $? = 4 ]
 "$ERC" decode "$W/none.erc" "$W/x.out" > /dev/null 2>&1; check "missing input exit 4" [ $? = 4 ]
 "$ERC" decode-row "$W/s64k.erc" 64 "$W/x.out" > /dev/null 2>&1; check "ROW past the last row exit 2" [ $? = 2 ]
+"$ERC" encode "$W/s64k.raw" 9999999999999999999 1 1 "$W/x.erc" > /dev/null 2>&1; check "OFFSET beyond a signed file offset exit 2 (not a trap)" [ $? = 2 ]
+"$ERC" encode "$W/s64k.raw" 0 4294967295 4294967295 "$W/x.erc" > /dev/null 2>&1; check "ROWS * COLS beyond a signed file offset exit 2 (not a trap)" [ $? = 2 ]
+"$ERC" encode "$W/s64k.raw" 0 64 5x2 "$W/x.erc" > /dev/null 2>&1; check "COLS that is not a number exit 2" [ $? = 2 ]
+"$ERC" encode "$W/s64k.raw" 0 4294967296 1 "$W/x.erc" > /dev/null 2>&1; check "ROWS 2^32 exit 2" [ $? = 2 ]
 
 # ---------------------------------------------------------------- damaged files, each for its reason
 G=$W/s64k.erc   # 64 rows x 512 cols

@@ -87,6 +87,7 @@ for l in $chosen; do for e in $EXPERTS; do for t in gate up down; do
     if cmp -s "$raw" "$W/m.dec"; then ok "$name: ${r}x${c} decode is byte-identical (sha256 $sha)"; else bad "$name: decode differs"; fi
     ez=$(stat -c %s "$W/m.erc")
     cz=$("$W/rowrans" "$raw" "$r" "$c" | cut -d' ' -f2)
+    check "$name: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; $ez vs $cz)" [ "$((ez - cz))" = "$((40 + 2 * r))" ]
     # a spread of rows alone, against the raw bytes
     okrows=1
     for row in 0 $((r - 1)) $((r / 3)) $((r * 2 / 3)) $((r / 2 + 1)); do

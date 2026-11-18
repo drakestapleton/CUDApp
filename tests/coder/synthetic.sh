@@ -210,6 +210,38 @@ check "forged matrix CRC: one row alone still decodes (the matrix CRC is a whole
 printf 123456789 > "$W/ka.bin"
 check "CRC-32 of 123456789 is cbf43926 and CRC-16/CCITT-FALSE is 29b1" [ "$("$ERC" sum "$W/ka.bin")" = "crc32=cbf43926 crc16=000029b1" ]
 
+# absurd fields must give a refusal, never a trap or a crash
+mk big1; setu32 "$W/big1.erc" 8 4294967295
+refuses "rows 2^32 - 1 in a small file" TRUNC - "$ERC" decode "$W/big1.erc" "$W/x.out"
+mk big2; setu32 "$W/big2.erc" 12 4294967295; fixed big2
+refuses_any "cols 2^32 - 1 with valid CRCs" "EXHAUST ALLOC STATE LEFTOVER FINAL ROWCRC" - "$ERC" decode "$W/big2.erc" "$W/x.out"
+
+# random damage, with the header CRC fixed, with the row CRCs fixed too, and with neither: the tool must
+# exit 0 or 3 (never a trap or a crash), and every exit 0 must have produced the original bytes
+FUZZ_N=${FUZZ_N:-300}
+nums=($(prng fuzz $((FUZZ_N * 12 + 12)) | od -An -v -tu4))
+fsz=$(stat -c %s "$G"); fzbad=0; fzok=0; fzref=0
+for ((i = 0; i < FUZZ_N; i++)); do
+    pos=$((nums[i * 3] % fsz)); bit=$((nums[i * 3 + 1] % 8)); md=$((nums[i * 3 + 2] % 3)); rw=$((nums[i * 3 + 2] / 3 % 64))
+    cp "$G" "$W/fz.erc"; flipbit "$W/fz.erc" "$pos" "$bit"
+    [ "$md" = 1 ] && "$ERC" fixcrc "$W/fz.erc" > /dev/null 2>&1
+    [ "$md" = 2 ] && "$ERC" fixrows "$W/fz.erc" > /dev/null 2>&1
+    rm -f "$W/fz.out" "$W/fz.row"
+    "$ERC" decode "$W/fz.erc" "$W/fz.out" > /dev/null 2>&1; rc=$?
+    case $rc in
+    0) if cmp -s "$W/fz.out" "$W/s64k.raw"; then fzok=$((fzok + 1)); else fzbad=$((fzbad + 1)); echo "  fuzz $i: exit 0 with wrong bytes (byte $pos bit $bit mode $md)"; fi ;;
+    3) fzref=$((fzref + 1)) ;;
+    *) fzbad=$((fzbad + 1)); echo "  fuzz $i: decode exit $rc (byte $pos bit $bit mode $md)" ;;
+    esac
+    "$ERC" decode-row "$W/fz.erc" "$rw" "$W/fz.row" > /dev/null 2>&1; rc=$?
+    case $rc in
+    0) dd if="$W/s64k.raw" of="$W/fz.ref" bs=512 skip="$rw" count=1 2> /dev/null; cmp -s "$W/fz.row" "$W/fz.ref" || { fzbad=$((fzbad + 1)); echo "  fuzz $i: decode-row exit 0 with wrong bytes (byte $pos bit $bit mode $md row $rw)"; } ;;
+    3) ;;
+    *) fzbad=$((fzbad + 1)); echo "  fuzz $i: decode-row exit $rc (byte $pos bit $bit mode $md)" ;;
+    esac
+done
+check "$FUZZ_N random single-bit damages: exit 0 or 3 only, every exit 0 has the original bytes (refused $fzref, accepted $fzok)" [ "$fzbad" = 0 ]
+
 # ---------------------------------------------------------------- rows are independent
 if [ -z "${QUICK:-}" ]; then
     for m in s64k s256u; do

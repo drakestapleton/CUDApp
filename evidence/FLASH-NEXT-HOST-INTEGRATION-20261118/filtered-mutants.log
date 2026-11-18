@@ -1,0 +1,5 @@
+KILLED policy-op25-k-multiple-of-64 rc=-6 ('hostrest differential op=25')
+KILLED policy-op25-wrong-variant rc=-6 ('hostrest differential op=25')
+KILLED policy-op25-deep-allowed rc=-6 ('hostrest differential op=25')
+KILLED policy-op25-ignores-permission rc=-6 ('hostrest differential op=25')
+CODEGEN MOE RAGGED MUTANTS SUBSET PASS (4 source-mutant controls)

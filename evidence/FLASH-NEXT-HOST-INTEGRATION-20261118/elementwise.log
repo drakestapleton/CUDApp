@@ -1,0 +1,12 @@
+cc -std=gnu11 -Wall -Wextra -Werror -MMD -MP -D_GNU_SOURCE -O2 -Isrc -I./m16 -I./nvrm -I./third_party/nvidia-open-580.173.02/src/common/sdk/nvidia/inc -I./third_party/nvidia-open-580.173.02/kernel-open/common/inc -I./third_party/nvidia-open-580.173.02/kernel-open/nvidia-uvm -I./third_party/nvidia-open-580.173.02/src/nvidia/arch/nvalloc/unix/include -I./third_party/aien-gpu-abi1 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_PFHOST_ADMIT=0 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_TC=0 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_TC_HOST=0 -DCUDAPP_MIGRATION_PENDING_C_GEMM_BUILDER=0 -DCUDAPP_MIGRATION_PENDING_GEMM_EX=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM_STRUCT=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM_ALLOC=0 -DCUDAPP_MIGRATION_PENDING_C_SUBMIT=0 -ffp-contract=off -o /home/drakestapleton/work/lanes/flash-next/integrated-host-proof/build/gpu_elementwise_test tests/gpu_elementwise_test.c /home/drakestapleton/work/lanes/flash-next/integrated-host-proof/build/libomega_gpu.a -lpthread -lm
+codegen ex2: 32 insns, 10 gprs, 6 ugprs
+sm121dis ex2: rc=0 insns=32 undecodable=0 missing=0 (/tmp/omega_ew_ex2_1239992.sass.RglEK9)
+codegen xchg: 32 insns, 12 gprs, 6 ugprs
+sm121dis xchg: rc=0 insns=32 undecodable=0 missing=0 (/tmp/omega_ew_xchg_1239992.sass.dm4Viz)
+codegen rmsnorm: 80 insns, 25 gprs, 6 ugprs
+sm121dis rmsnorm: rc=0 insns=80 undecodable=0 missing=0 (/tmp/omega_ew_rmsnorm_1239992.sass.yyiKmS)
+codegen rope: 32 insns, 17 gprs, 6 ugprs
+sm121dis rope: rc=0 insns=32 undecodable=0 missing=0 (/tmp/omega_ew_rope_1239992.sass.GIMuJM)
+codegen swiglu: 32 insns, 12 gprs, 6 ugprs
+sm121dis swiglu: rc=0 insns=32 undecodable=0 missing=0 (/tmp/omega_ew_swiglu_1239992.sass.B30PJ4)
+PASS: 29 checks, 0 failed

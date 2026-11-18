@@ -1,0 +1,6 @@
+raw=1638400 coded=1371968 stream_bytes=1361216 rows=2560 cols=640
+clean bytes_equal=1 strict_ok=1
+all flips=10889728 hist_missed=21601 strict_missed=0 equivalent_encoding=0
+all hist_missed_caught_by init_bad=0 starved=9966 leftover=0 term_bad=21601
+all hist_missed_by_bytes_from_row_end 1:17720 2:3481 3:375 4:24 5:1 6:0 7:0 8:0 >8:0
+elapsed=46.17 s

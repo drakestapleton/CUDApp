@@ -1,0 +1,14 @@
+control decoded_bytes_changed 104
+control init_bad 0
+control leftover 38
+control starved 57
+control term_bad 104
+missed decoded_equal_end_state_invalid 104
+missed init_bad 0
+missed leftover 0
+missed starved 35
+missed term_bad 104
+control 104
+missed 104
+missed from_row_end {1: 103, 2: 1}
+inconsistencies 0

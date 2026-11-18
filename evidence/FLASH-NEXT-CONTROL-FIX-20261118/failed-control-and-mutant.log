@@ -1,0 +1,18 @@
+$ sed s/q.term_bad = x != RL;/q.term_bad = 0;/ rowrans_strict.c > mutant_noterm.c; diff
+47c47
+<     q.term_bad = x != RL;
+---
+>     q.term_bad = 0;
+$ mutant_noterm failed-control.raw 640 2560 mid
+raw=1638400 coded=1349463 stream_bytes=1346391 rows=640 cols=2560
+clean bytes_equal=1 strict_ok=1
+flip pos=673195 mask=0x10 row=319 byte_in_row=2100 row_len=2101 from_row_end=1
+flip bytes_equal=1 changed_bytes=0 rows_changed=0 init_bad=0 starved=0 leftover=0 term_bad=0 term_state=8388624 hist_detected=0 strict_detected=0 class=equivalent_encoding
+$ rowrans_strict failed-control.raw 640 2560 mid
+raw=1638400 coded=1349463 stream_bytes=1346391 rows=640 cols=2560
+clean bytes_equal=1 strict_ok=1
+flip pos=673195 mask=0x10 row=319 byte_in_row=2100 row_len=2101 from_row_end=1
+flip bytes_equal=1 changed_bytes=0 rows_changed=0 init_bad=0 starved=0 leftover=0 term_bad=1 term_state=8388624 hist_detected=0 strict_detected=1 class=decoded_equal_end_state_invalid
+$ rowrans_hist (historical rowrans.c, sha256 7623006d... binary) plain and flip
+1638400 1349463 1
+1638400 1349463 1

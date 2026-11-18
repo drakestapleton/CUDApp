@@ -8,6 +8,7 @@ Needs OMEGA_OMC and OMEGA_BRIDGE (om/units.sh pins) and a built build/libomega_g
 """
 import os
 from pathlib import Path
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -97,11 +98,11 @@ def main():
             text = result.stdout + result.stderr
             forbid = FORBID.get(name)
             witness = expect if isinstance(expect, str) else expect[0]
-            required_status = 1
+            allowed_status = (1,)
             if isinstance(expect, tuple) and expect[1] in text:
                 witness = expect[1]
-                required_status = 134
-            if result.returncode != required_status or witness not in text or (forbid and forbid in text):
+                allowed_status = (1,)34
+            if result.returncode not in allowed_status or witness not in text or (forbid and forbid in text):
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
             print(f"KILLED {name} rc={result.returncode} ('{witness}')", flush=True)
             killed += 1

@@ -600,7 +600,7 @@ end
 moe_zacc b m z
 moe_i x ulong 2
 put x ulong 1 get z ulong 63
-put x ulong 6 div get z ulong 10 get z ulong 16
+put x ulong 6 div get z ulong 122 get z ulong 16
 moe_emit b m x ulong 0
 end
 
@@ -615,6 +615,62 @@ if and eq get z 17 ulong 0 ne get z 7 ulong 0
 put z 102 ulong 3
 moe_xg b m z
 end
+end
+
+note Ragged k (spec.ragged = 1, k % 128 = 0, k % (32 * lane_bytes) != 0): the K loop runs z122 = floor(k / (32 * lane_bytes)) + 1 steps and
+note the last one is wrapped in a BSSY region that lanes >= z121 = (k mod 32 * lane_bytes) / lane_bytes skip: lane_eff = lane * (cnt < 2)
+note compared with z121 (cnt counts the steps left, this one included), so every lane takes the earlier steps. z123 temporary, z124 the
+note lane count, z125 BSSY index, z126 branch index. Mutant 6: no region (every lane runs the tail); mutant 7: z122 loses the tail step.
+fn moe_ropen b edit ulong 8192 m edit ulong 512 z edit ulong 512 to void
+x = new ulong 16 0
+if eq get z ulong 8 ulong 6
+ret
+end
+moe_i x ulong 2
+put x ulong 1 get z ulong 124
+put x ulong 6 get z ulong 121
+moe_emit b m x ulong 0
+moe_i x ulong 8
+put x ulong 1 get z ulong 123
+put x ulong 2 get z ulong 45
+put x ulong 6 ulong 4294967294
+put x ulong 4 get z ulong 63
+moe_emit b m x ulong 0
+moe_i x ulong 17
+put x ulong 1 get z ulong 123
+put x ulong 2 get z ulong 123
+put x ulong 6 ulong 31
+moe_emit b m x ulong 0
+moe_i x ulong 8
+put x ulong 1 get z ulong 123
+put x ulong 2 get z ulong 123
+put x ulong 3 get z ulong 44
+moe_emit b m x ulong 0
+moe_i x ulong 28
+put x ulong 2 get z ulong 123
+put x ulong 3 get z ulong 124
+moe_emit b m x ulong 1
+put z ulong 125 get m 0
+moe_i x ulong 54
+put x ulong 6 ulong 2
+moe_emit b m x ulong 9
+put z ulong 126 get m 0
+moe_i x ulong 46
+put x ulong 9 ulong 1
+put x ulong 6 ulong 1
+moe_emit b m x ulong 8
+end
+
+fn moe_rclose b edit ulong 8192 m edit ulong 512 z edit ulong 512 to void
+x = new ulong 16 0
+if eq get z ulong 8 ulong 6
+ret
+end
+jj = get m 0
+moe_i x ulong 55
+moe_emit b m x ulong 10
+moe_patch b get z ulong 126 jj
+moe_patch b get z ulong 125 add jj ulong 1
 end
 
 fn moe_build1 b edit ulong 8192 m edit ulong 512 z edit ulong 512 to void
@@ -638,8 +694,14 @@ put x ulong 6 ulong 1
 moe_emit b m x ulong 8
 moe_rprep b m z
 lk = get m 0
+if ne get z ulong 121 ulong 0
+moe_ropen b m z
+end
 moe_kl b m z
 moe_cmp1 b m z
+if ne get z ulong 121 ulong 0
+moe_rclose b m z
+end
 moe_step b m z
 moe_i x ulong 46
 put x ulong 9 ulong 1
@@ -679,6 +741,7 @@ for i ulong 9
 put z i get s i
 end
 put z 9 ulong 1
+put z ulong 120 get s ulong 10
 mode = get s 9
 if not moe_ok z
 if eq mode ulong 0

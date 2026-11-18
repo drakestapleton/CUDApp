@@ -11,7 +11,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 : "${PIPELINE_ROOT:?Set canonical PipelineSelect checkout}"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT HUP INT TERM
-OMEGA_UNITS="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om tests/moe/moe_verify.om" OMEGA_UNITS_DEST="$T" sh "$ROOT/om/units.sh"
+OMEGA_UNITS="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om model_graph_group=om/graph/group.om tests/moe/moe_verify.om" OMEGA_UNITS_DEST="$T" sh "$ROOT/om/units.sh"
 # The included canonical graph uses the same GNU/POSIX interfaces as the main build.
 ${CC:-cc} -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -I"$ROOT/src" -c "$ROOT/tests/moe/incumbent.c" -o "$T/incumbent.o"
 ${CC:-cc} -std=c11 -O2 -Wall -Wextra -Werror -I"$T" "$ROOT/tests/moe/caller.c" "$T"/cudapp_om_*.c "$T/incumbent.o" -Wl,--gc-sections -o "$T/moe-test"

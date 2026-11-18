@@ -48,6 +48,7 @@ static inline uint64_t omega_ah_c(unsigned op, const uint64_t p[16]) {
         if(p[0]==1) return p[1] && (p[2] || p[3]) && (p[4] || p[5] || p[6]) && (p[7] || p[8]);
         return p[1] ? p[2] && p[3] && p[4] : p[5] && p[6] && p[7] && p[8];
     case 24: return (uint32_t)(a/(32u*b)*c*b)>128u && a>4096u && d==1;
+    case 25: return p[2] && p[3]==1 && p[1] && !p[4] && a%(32u*b) && !(a%128u);
     default: return d==0 ? (a+b-1u)/b : d==1 ? c : a;
     }
 }

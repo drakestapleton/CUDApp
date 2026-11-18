@@ -122,6 +122,19 @@ uint32_t omega_fp8_gemv_shared_bytes(const OmegaFp8GemvSpec *spec);
 /* The IR instruction count and peak GPR count of the solved program (for budgets in tests). */
 int omega_fp8_gemv_prog_stats(const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs);
 
+/* ---- ragged k (Qwen3.8-Flash-Next expert down_proj, k = 640) ----
+ * The four functions below do what their plain twins above do and additionally accept a spec whose k is a multiple of 128 but not of
+ * 32 * lane_bytes (a k below 32 * lane_bytes included: one lane-masked step), depth 0, variant 1 (the row-pipelined variant 2 refuses it). The OmegaFp8GemvSpec
+ * struct is unchanged, so every existing spec keeps its layout; the plain functions keep refusing such a k. For every spec the plain
+ * functions accept, these return the same program, step count and shared bytes. A ragged kernel runs floor(k / (32 * lane_bytes)) full
+ * steps and one more step, in which only the first (k mod 32 * lane_bytes) / lane_bytes lanes load, decode and accumulate (a BSSY
+ * region skipped by the others, selected per iteration by lane * (steps left < 2)); each active lane reads its own 128-column scale
+ * block, exactly as in a full step. Test mutants (ragged specs only): 6 = tail not masked, 7 = tail step never run. */
+int omega_blackwell_codegen_fp8_gemv_ragged_prog(const OmegaFp8GemvSpec *spec, BlackwellIRProgram *prog);
+uint32_t omega_fp8_gemv_ragged_steps(const OmegaFp8GemvSpec *spec);          /* floor(k / (32 * lane_bytes)) + 1 for a ragged k */
+uint32_t omega_fp8_gemv_ragged_shared_bytes(const OmegaFp8GemvSpec *spec);
+int omega_fp8_gemv_ragged_prog_stats(const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs);
+
 #ifdef __cplusplus
 }
 #endif

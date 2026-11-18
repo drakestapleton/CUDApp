@@ -494,18 +494,20 @@ static uint32_t moe_unit(uint64_t *result, uint64_t ptr, uint64_t mode,
                            void *records, uint64_t record_n, void *meta, uint64_t meta_n) {
     const OmegaFp8GemvSpec *s = (const OmegaFp8GemvSpec *)(uintptr_t)ptr;
     const uint64_t fields[16] = {s->k, s->lane_bytes, s->rows, s->warps,
-        s->depth, s->sched, s->coal, s->wfirst, (uint32_t)s->mutant, mode};
-    (void)unused_a; (void)unused_b;
+        s->depth, s->sched, s->coal, s->wfirst, (uint32_t)s->mutant, mode, unused_a};   /* field 10: ragged k allowed */
+    (void)unused_b;
     return omega_cg_moe(result, fields, 16, records, record_n, meta, meta_n);
 }
-static uint32_t moe_policy(const OmegaFp8GemvSpec *s, uint64_t mode) {
+static uint32_t moe_policy(const OmegaFp8GemvSpec *s, uint64_t mode, uint64_t ragged) {
     uint64_t records[8192], meta[512], result = 0;
-    if (!s || moe_unit(&result, (uintptr_t)s, mode, 0, 0,
+    if (!s || moe_unit(&result, (uintptr_t)s, mode, ragged, 0,
                          records, 8192, meta, 512) != OMEGA_OK) return 0;
     return (uint32_t)result;
 }
-uint32_t omega_fp8_gemv_steps(const OmegaFp8GemvSpec *s) { return moe_policy(s, 2); }
-uint32_t omega_fp8_gemv_shared_bytes(const OmegaFp8GemvSpec *s) { return moe_policy(s, 3); }
+uint32_t omega_fp8_gemv_steps(const OmegaFp8GemvSpec *s) { return moe_policy(s, 2, 0); }
+uint32_t omega_fp8_gemv_shared_bytes(const OmegaFp8GemvSpec *s) { return moe_policy(s, 3, 0); }
+uint32_t omega_fp8_gemv_ragged_steps(const OmegaFp8GemvSpec *s) { return moe_policy(s, 2, 1); }
+uint32_t omega_fp8_gemv_ragged_shared_bytes(const OmegaFp8GemvSpec *s) { return moe_policy(s, 3, 1); }
 static int moe_schedule(BlackwellIRProgram *p) {
     uint64_t records[8192] = {0}, meta[512] = {0}, result = 0;
     for (unsigned v = 0; v < BW_MAX_VREGS; ++v) meta[v] = UINT64_MAX;
@@ -526,11 +528,21 @@ static int moe_schedule(BlackwellIRProgram *p) {
     return 0;
 }
 
-int omega_blackwell_codegen_fp8_gemv_prog(const OmegaFp8GemvSpec *s, BlackwellIRProgram *p) {
+static int moe_prog(const OmegaFp8GemvSpec *s, BlackwellIRProgram *p, uint64_t ragged) {
     if (!s || !p) return -1;
-    if (omega_gpu_om_ir_replay(moe_unit, (uintptr_t)s, 0, 0, 0, p, NULL)) return -1;
+    if (omega_gpu_om_ir_replay(moe_unit, (uintptr_t)s, 0, ragged, 0, p, NULL)) return -1;
     return s->sched ? moe_schedule(p) : 0;
 }
+int omega_blackwell_codegen_fp8_gemv_prog(const OmegaFp8GemvSpec *s, BlackwellIRProgram *p) { return moe_prog(s, p, 0); }
+int omega_blackwell_codegen_fp8_gemv_ragged_prog(const OmegaFp8GemvSpec *s, BlackwellIRProgram *p) { return moe_prog(s, p, 1); }
+int omega_fp8_gemv_ragged_prog_stats(const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs) {
+    static BlackwellIRProgram prog;
+    if (omega_blackwell_codegen_fp8_gemv_ragged_prog(spec, &prog) != 0) return -1;
+    if (insns) *insns = (uint32_t)prog.count;
+    if (gprs) *gprs = prog.regalloc.peak_gpr_usage;
+    return 0;
+}
+/* (The frozen C path behind CUDAPP_MIGRATION_PENDING_C_CODEGEN_MOE, the differential oracle, has no ragged entry points.) */
 #endif
 
 int omega_fp8_gemv_prog_stats(const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs) {

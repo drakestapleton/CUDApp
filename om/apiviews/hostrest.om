@@ -242,7 +242,29 @@ end
 end
 ret 1
 end
+note op 25 ragged k: p0 k, p1 lane_bytes, p2 ragged allowed, p3 variant, p4 depth. 1 when the call may use a ragged-k kernel
+note (omega_blackwell_codegen_fp8_gemv_ragged_prog): variant 1, step-by-step kernel (depth 0), k a multiple of 128 and not of
+note 32 * lane_bytes. Everything else, including every k the plain kernels take, answers 0.
+fn ah_ragged p view ulong 16 to ulong
+if or eq get p 2 0 ne get p 3 1
+ret 0
+end
+if or eq get p 1 0 ne get p 4 0
+ret 0
+end
+w = mul ulong 32 get p 1
+if eq rem get p 0 w 0
+ret 0
+end
+if ne rem get p 0 128 0
+ret 0
+end
+ret 1
+end
 fn ah_extra op ulong p view ulong 16 to ulong
+if eq op 25
+ret ah_ragged p
+end
 if eq op 24
 k = uint get p 0
 lb = uint get p 1

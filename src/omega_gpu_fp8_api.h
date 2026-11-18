@@ -41,7 +41,9 @@
  *     k % 256 != 0 at the default lane width: k = 128, 384, 640) runs omega_gpu_gemm_ex_fp8_block_rows per group instead
  *     (weights dequantized exactly, fp32-input GEMM via bf16x3; info->general = 1, the kernel-shape fields stay 0). Not
  *     when a test override (lane width, rows, warps, depth) or a kernel mutant is set: those calls keep the refusal. The
- *     device-table and record forms (grouped_dev, grouped_record) keep the kernels' domain.
+ *     device-table and record forms (grouped_dev, grouped_record) keep the kernels' domain, extended by the ragged-k kernel
+ *     (below, omega_gpu_fp8_ragged_for): a k that is a multiple of 128 but not of 32 * lane_bytes (k = 640, the Qwen3.8-Flash-Next
+ *     expert down_proj) runs the kernel there instead of being refused. The host-staged forms keep the fallback above.
  *
  *   int omega_gpu_fp8_prepare(uint32_t k);        build and pin the kernel for width k now (serving).
  *   void omega_gpu_fp8_tensor_free(OmegaGpuFp8Tensor *t);
@@ -203,6 +205,15 @@ int omega_gpu_fp8_bigk(void);
 /* Host-only: the spec the automatic choice makes for a call of k columns, n rows, `groups` experts under the current knobs
  * (shape, depth, sched, coal, wfirst, mutant). No chip, no kernel build. */
 void omega_gpu_fp8_spec_for(uint32_t k, uint32_t n, uint32_t groups, OmegaFp8GemvSpec *spec);
+/* Ragged k (Qwen3.8-Flash-Next expert down_proj, k = 640): a k that is a multiple of 128 but not of 32 * lane_bytes has no plain kernel.
+ * omega_gpu_fp8_ragged_for(spec, device_form) says whether a call of that form runs the ragged-k kernel
+ * (omega_blackwell_codegen_fp8_gemv_ragged_prog: floor(k / (32 * lane_bytes)) full steps plus one lane-masked tail step;
+ * step-by-step kernel, variant 1). The device-table and record forms (grouped_dev, grouped_record, prepare: device_form != 0) do, where
+ * the alternative was a refusal. The host-staged forms keep the general fallback by default (their results do not change). */
+int omega_gpu_fp8_ragged_for(const OmegaFp8GemvSpec *spec, int device_form);
+/* mode -1 automatic (the rule above), 0 never (a ragged k is refused in the device and record forms), 1 every form takes the ragged kernel
+ * (a host-staged k = 640 call then runs the kernel, not the general fallback). Each call clears the kernel cache. */
+void omega_gpu_fp8_set_ragged(int mode);
 #define OMEGA_GPU_FP8_V2_WARPS 16u
 #define OMEGA_GPU_FP8_V2_GROUPED_CTAS 12u
 int omega_gpu_fp8_weight_cache(void);

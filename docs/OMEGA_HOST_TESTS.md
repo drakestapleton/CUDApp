@@ -544,3 +544,21 @@ slot transitions and prefill copy/ratios. The FP8 Omega reference uses
 separate f64 accumulator/magnitude passes; its measured cost is reported, not
 hidden by replacing it with the original C reference. Benchmark medians and
 ratios must be evaluated by Wolfram, with the query retained in the receipt.
+
+## MoE shapes of Qwen3.8-Flash-Next (host only, chip NOT_RUN)
+
+Hidden 2560, 512 routed experts, 10 picks plus the shared expert (11 contributions), expert intermediate 640, E4M3 bytes with BF16
+`weight_scale_inv` in 128 x 128 blocks. Receipts: `evidence/FLASH-NEXT-MOE-SHAPES-20261118/`. Every command runs through the device-free
+wrapper of `evidence/codegen-moe-20261106/REPORT.md`; none opens a device.
+
+- `make test-codegen-moe-ragged test-fp8-ragged-api test-codegen-dec-group-sim` (all in `make test`): the ragged-K FP8 GEMV
+  (`omega_blackwell_codegen_fp8_gemv_ragged_prog`, k a multiple of 128 and not of 32 * lane_bytes, for example the expert down_proj k = 640)
+  on the warp simulator against the double-precision oracle, its negative controls, the API selection and the seeded host-policy op 25
+  against its frozen C oracle, and the GROUP kernel at S = 9 and S = 11 with 512 experts.
+- `make test-moe-wide` (`NOT_RUN`, exit 2, without the pinned toolchain; not part of the portable suite) and `make test-moe-wide-mutants`: the
+  `_wide` planning, serializer, GROUP-request, window and admission units (`om/moe/*_wide.om`).
+- `make test-codegen-moe-ragged-mutants`: source mutants of the ragged builder and policy, each killed by wrong results.
+- `make test-flash-expert-real` (needs the checkpoint and `python3`; `NOT_RUN` without them): one routed expert of one layer read from disk
+  and compared with an independent Python float64 computation.
+
+A host simulator result is not a chip result. The simulator runs at most 8 warps per CTA; the launch uses 32.

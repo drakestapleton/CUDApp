@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,7 +76,10 @@ def main():
             if result.returncode:
                 raise RuntimeError(f"baseline {test}: rc={result.returncode}\n{result.stdout}{result.stderr}")
     killed = 0
+    only = sys.argv[1:]            # optional name prefixes: run only the mutants whose name starts with one of them
     for name, (test, variable, parts, folder), before, after, expect in MUTANTS:
+        if only and not any(name.startswith(o) for o in only):
+            continue
         source = "\n".join((ROOT / folder / part).read_text() for part in parts)
         if source.count(before) != 1:
             raise RuntimeError(f"{name}: mutation site is not unique ({source.count(before)})")
@@ -98,7 +102,7 @@ def main():
             forbid = FORBID.get(name)
             alternatives = expect if isinstance(expect, tuple) else (expect,)
             # the API test links the frozen C oracle: a policy mutant that disagrees with it aborts (rc 134) before the truth table speaks
-            exit_ok = result.returncode == 1 or (isinstance(expect, tuple) and result.returncode == 134)
+            exit_ok = result.returncode == 1 or (isinstance(expect, tuple) and result.returncode in (134, -6))   # abort: 134 from a shell, -6 from subprocess
             if not exit_ok or not any(a in text for a in alternatives) or (forbid and forbid in text):
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
             print(f"KILLED {name} rc=1 ('{expect}')", flush=True)

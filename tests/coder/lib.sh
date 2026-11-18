@@ -5,7 +5,14 @@
 PASS=0
 FAIL=0
 ok() { PASS=$((PASS + 1)); echo "PASS $*"; }
-bad() { FAIL=$((FAIL + 1)); echo "FAIL $*"; }
+bad() {
+    FAIL=$((FAIL + 1))
+    echo "FAIL $*"
+    if [ "${ERC_MUTANT_FIRST_FAILURE:-0}" = 1 ]; then
+        echo "ERC1 MUTATION WITNESS: $*"
+        exit 42
+    fi
+}
 # check NAME CMD...  passes when CMD exits 0
 check() { local n=$1; shift; if "$@"; then ok "$n"; else bad "$n"; fi; }
 

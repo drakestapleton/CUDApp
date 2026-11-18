@@ -15,7 +15,7 @@ SRC=$ROOT/om/coder/erc.om
 # Every suite run has a wall-clock limit (MUTANT_TIMEOUT seconds): a mutant that makes the decoder loop is
 # reported as MUTANT-HUNG and counts as not caught. MUTANT_FUZZ_N sets the random-damage count per run.
 TMO=${MUTANT_TIMEOUT:-900}
-QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-60} timeout "$TMO" bash "$HERE/synthetic.sh" "$OMC" "$W/base" > "$W/base.log" 2>&1 || { echo "ERC1 MUTANTS FAIL: the unmodified tool does not pass (or ran over ${TMO}s)"; tail -5 "$W/base.log"; exit 1; }
+QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-300} timeout "$TMO" bash "$HERE/synthetic.sh" "$OMC" "$W/base" > "$W/base.log" 2>&1 || { echo "ERC1 MUTANTS FAIL: the unmodified tool does not pass (or ran over ${TMO}s)"; tail -5 "$W/base.log"; exit 1; }
 echo "baseline: $(tail -1 "$W/base.log")"
 
 # name|sed expression
@@ -44,16 +44,20 @@ for m in "${MUTANTS[@]}"; do
     mkdir -p "$W/m"
     sed -e "$expr" "$SRC" > "$W/m/erc.om"
     if cmp -s "$SRC" "$W/m/erc.om"; then echo "MUTANT-INVALID $name: the edit changed nothing"; continue; fi
-    ERC_SRC="$W/m/erc.om" QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-60} timeout "$TMO" bash "$HERE/synthetic.sh" "$OMC" "$W/m" > "$W/m.log" 2>&1; rc=$?
-    if [ "$rc" = 124 ]; then
-        echo "MUTANT-HUNG $name: no verdict within ${TMO}s"
-    elif [ "$rc" = 0 ]; then
-        echo "MUTANT-SURVIVED $name"
-    elif grep -q "FAIL: compile" "$W/m.log"; then
-        echo "MUTANT-INVALID $name: it does not compile, so it proves nothing"
-    else
+    # The largest ordinary fixture is below 2 MiB. Contain deliberately broken
+    # implementations and stop after the first recorded test assertion fails.
+    ERC_SRC="$W/m/erc.om" ERC_MUTANT_FIRST_FAILURE=1 QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-300} \
+        timeout "$TMO" prlimit --fsize=33554432:33554432 --core=0:0 -- \
+        bash "$HERE/synthetic.sh" "$OMC" "$W/m" > "$W/m.log" 2>&1
+    rc=$?
+    if [ "$rc" = 42 ] && grep -q '^ERC1 MUTATION WITNESS:' "$W/m.log" &&
+        ! grep -Eq 'File size limit exceeded|Killed|Segmentation fault' "$W/m.log"; then
         echo "MUTANT-CAUGHT $name: $(tail -1 "$W/m.log")"
         caught=$((caught + 1))
+    elif [ "$rc" = 0 ]; then
+        echo "MUTANT-SURVIVED $name"
+    else
+        echo "MUTANT-INCONCLUSIVE $name: exit $rc without an ordinary assertion witness"
     fi
 done
 if [ "$caught" = "$n" ]; then echo "ERC1 MUTANTS PASS $caught of $n caught"; exit 0; fi

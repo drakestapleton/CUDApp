@@ -122,6 +122,7 @@ int main(int argc, char **argv) {
         }
         printf("down grouped launch k=640 n=2560: ragged, lane_bytes %u rows %u warps %u (launch uses %u): worst relative error %.3e over %u groups\n", dsp8.lane_bytes, dsp8.rows, dsp8.warps, dsp.warps, worst, groups);
 
+        const double noise = fabs((double)y[100] - dn_ref[100]) / dn_mag[100];   /* the unmodified kernel's own error on row 100, before any control overwrites y */
         /* negative controls on the same bytes, each beside the passing run above */
         OmegaFp8GemvSpec m7 = dsp8; m7.mutant = 7;      /* tail step never run */
         const int r7 = sim_gemv(&m7, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
@@ -130,9 +131,8 @@ int main(int argc, char **argv) {
         printf("mutant 7 on the real bytes: %zu of %u rows wrong (worst relative error %.3e)\n", b7, DN, w7);
         uint8_t keep = dw[100 * DK + 600];
         /* Sensitivity, measured: ONE flipped mantissa bit in a tail weight of row 100 moves that row by about 3e-5 of sum |terms|, which is
-         * BELOW the parity tolerance TOL (3e-5), so the parity check alone cannot see it; it is still ~100x above the kernel's own noise
-         * (3e-8 here), so the row difference is asserted to lie between the two. The 448-valued weight below is the control the tolerance can see. */
-        const double noise = fabs((double)y[100] - dn_ref[100]) / dn_mag[100];
+         * BELOW the parity tolerance TOL (3e-5), so the parity check alone cannot see it; it is still about 10^4 times the kernel's own error on
+         * that row (3e-9 measured), so the row difference is asserted to lie between 1e-6 and TOL, and the kernel's own error below 1e-7. The 448-valued weight below is the control the tolerance can see. */
         dw[100 * DK + 600] = (uint8_t)(keep ^ 0x08);
         const int r1 = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         const double d1 = r1 == 0 ? fabs((double)y[100] - dn_ref[100]) / dn_mag[100] : 0;

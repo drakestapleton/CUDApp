@@ -1,0 +1,57 @@
+generating portable unit moe_plan (bridge-seeded)
+generating portable unit moe_group (bridge-seeded)
+generating portable unit moe_ids32 (bridge-seeded)
+generating portable unit moe_maps32 (bridge-seeded)
+generating portable unit moe_segs32 (bridge-seeded)
+generating portable unit moe_windows (bridge-seeded)
+generating portable unit model_graph_group (bridge-seeded)
+generating portable unit moe_verify (bridge-seeded)
+generating portable unit bw_identity (bridge-seeded)
+generating portable unit bw_cpui (bridge-seeded--runtime-views)
+generating portable unit bw_cpuf16 (bridge-seeded--runtime-views)
+generating portable unit bw_cpubf16 (bridge-seeded--runtime-views)
+generating portable unit bw_shape (bridge-seeded--runtime-views)
+generating portable unit bw_name (bridge-seeded--runtime-views)
+generating portable unit fixture_verify (bridge-freest)
+generating portable unit revision (bridge-freest)
+generating portable unit epoch (bridge-freest)
+generating portable unit f16 (bridge-freest)
+generating portable unit leftovers (bridge-freest)
+generating portable unit bw_scalar (bridge-freest)
+generating portable unit streams_xq (bridge-freest)
+wrote checked portable Omega units to /tmp/tmp.brIAqK0bWt
+MOE-INDEX HOST PASS: native ABI, incumbent pf_group, GROUP format, sparse rank, refusals, mutants
+MOE-ADMIT HOST PASS: actual selector/cache, metadata pin/acquire/retire/unpin, missing/stale/wrong-family refusals
+44bce96f3c274401e19a71b835814d69caf2bea8c2b1f4f43616c7c121232f09  /home/drakestapleton/work/lanes/flash-next/moe/om/quant/quant.om
+990ee91cf164d5a77bfa2918ba77828550fc6d191abf40dd293523dda359931c  /home/drakestapleton/work/lanes/flash-next/moe/om/components/realize.om
+7da5d195e68c6c9ccffeeb9f94ba0224b5e6983b14c87247f1553e51358b16f9  /home/drakestapleton/work/lanes/flash-next/moe/om/cache/digest.om
+0da6b33438e98934425f1ea83d194298f390cc68029f0750ebfc70060f87bf61  /home/drakestapleton/work/lanes/flash-next/moe/om/cache/residency.om
+ddd114fe3bfc246014e4d6d72b7c5eacaf0173c790edac5fa30553ed7fd3acc5  /home/drakestapleton/work/lanes/flash-next/moe/om/pipeline/select.om
+560a0b8f89d6ef8f555b35d6e4e7e89ab423ba2ebad5c48b5a31362dddbe3546  /home/drakestapleton/work/lanes/flash-next/moe/om/pipeline/graph.om
+b8b108b7334721e89c83690d9ef0bbc435f5f481bde1445b10d38dfd4be5cf8c  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_admit.om
+3a1e1ac3c7749c00e1d7583882f71e0f2a59bf59f5821ff9b1e58bcba4c65268  /tmp/tmp.brIAqK0bWt/admit
+2c82480596bbdc50cda9626866209ef662d5834f278f839ff4ce0250c495029f  /home/drakestapleton/work/cudastack/bin/omc
+e3138d2ebb2caaff0097e3bfa5cf702e833fb75e549da9b036db6b6f35d02dfe  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_alloc.om
+5acddb94903524fac895cdb8bef63e476229d6605ebc222a8f4bf60c3a211fff  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_bind.om
+90855ad4902bea688fc0038d0dd93174d73a0d21a8acf68c845ca60c675dc57e  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_blob.om
+d78568a1c8df9007e51133edfe3eaff01d81323503d5b74bb5923610ffc01e9e  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_code.om
+5f9052e8e395e3824a03063b6a11435a6bd964e003a0018355a3fffa18c077fa  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_dir.om
+0464a48c63005d70e6d71c66d11233800304e4009aa94adb0650ba5ff8b5579a  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_launch.om
+4a437b5d38045ca03385ce641584884b01ca0a68fab141461a6df546d1227aaf  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_pack.om
+c739670fa361a04b0a538d10fafd7a89c74554ff984cadb564a47ccc0a268903  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/closure_series.om
+b8b108b7334721e89c83690d9ef0bbc435f5f481bde1445b10d38dfd4be5cf8c  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_admit.om
+7f9cb9de57efc17e74a312852c1eb498a4415e5a3cda100a31cab9c22c88baa5  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_admit_wide.om
+2296030f59ae8aabb4b1dd37e8c05fb09bf5e02e8ef5d71f408f4aef11966170  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_group.om
+1d362440c16bfdeb2c7ca9a041f0c5c281d84278c623aad94e33ff5bea4da523  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_group_wide.om
+1f32ad4bb57b968a05d78ad4884d58380ef69ead14b8f42f1e22716ed606d2c7  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_ids32.om
+af637bd77a498f7d6abff036245cee205faa297b69c94ab8f91268d9d71d8596  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_ids32_wide.om
+f793f1743a08120fad5137cff01733661c8dcf1d137bd1311c3651324d8782b9  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_maps32.om
+a863a5d43e8904c01e74828a4ba87d52fda03b98620173ea420694e2b90dc762  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_maps32_wide.om
+ef0c4aa5b679dc241c2bd000671bd5acd03a7194acfcaa478e9df2fac05c5053  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_plan.om
+80b4381812df88dcc8cb889900f87502bca20b025cadc56d11923f24e8e7ced5  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_plan_wide.om
+b89091b4940744ffe4bd5703a9efd0361229bb586e744fc5f5cfcc17465c0706  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_segs32.om
+f885d76591ce4db7abc286a0f4309c12e75ada96a8cf5a6e7cf790a76559f642  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_segs32_wide.om
+b7aef37b135a1ffbe5ba32fd54d9c619b0552c1b87885afbde71c9cc1c1293b7  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_windows.om
+245394b677bb5ab76244a9fe2d0c123f643dc5418d3d6b5b0eeeab21c1ae0dd1  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_windows_wide.om
+0daec4cac237350c39d5d2370bc1fba8fb0b33a5d9145d21e41dbf68f5a87e21  /home/drakestapleton/work/lanes/flash-next/moe/tests/moe/moe_verify.om
+c94d57fb9bcce734d56e123170d82e74f4345ceaca0510471e82a76b7a14d504  /tmp/tmp.brIAqK0bWt/moe-test

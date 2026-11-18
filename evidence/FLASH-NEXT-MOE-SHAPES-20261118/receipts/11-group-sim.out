@@ -1,0 +1,6 @@
+Qwen3.6-35B   S=9  ids<256 shared 256: all cases bit-exact so far (60 cases, 360 simulator runs)
+Flash-Next    S=11 ids<512 shared 512: all cases bit-exact so far (120 cases, 720 simulator runs)
+GROUP mutant 1 on S=11: caught on 8 of 8 cases
+GROUP mutant 2 on S=11: caught on 8 of 8 cases
+GROUP mutant 3 on S=11: caught on 8 of 8 cases
+CODEGEN DEC GROUP SIM PASS: 728 checks, 0 failed, 720 simulator runs

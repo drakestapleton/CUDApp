@@ -1,0 +1,1 @@
+bwrap --dev-bind / / --dev /dev --proc /proc -- taskset -c 10-14 nice -n 10 env QUANT_ROOT=/tmp/flash-moe-final CACHE_ROOT=/tmp/flash-moe-final COMPOSE_ROOT=/tmp/flash-moe-final PIPELINE_ROOT=/tmp/flash-moe-final sh tests/moe/run_wide.sh | grep -v '^generating\|^[0-9a-f]\{64\} '

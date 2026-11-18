@@ -1,0 +1,101 @@
+## branch
+flash/moe-flash-next-shapes
+997e105086353120d6e41805ae4973cefec7fb74
+## git status --short
+ M om/apiviews/hostrest.om
+ M om/codegen/cg_moe.om
+ M om/codegen/cg_moe_core.om
+ M om/moe/README.md
+ M om/units.sh
+ M src/cudapp_om_ah_rest.c
+ M src/cudapp_om_ah_rest.ident
+ M src/cudapp_om_cg_moe.c
+ M src/cudapp_om_cg_moe.ident
+ M src/cudapp_om_cg_moe2.c
+ M src/cudapp_om_cg_moe2.ident
+ M src/omega_blackwell_codegen_moe.c
+ M src/omega_blackwell_codegen_moe.h
+ M src/omega_gpu_api_hostrest.h
+ M src/omega_gpu_fp8_api.c
+ M src/omega_gpu_fp8_api.h
+ M tests/moe/run.sh
+?? evidence/FLASH-NEXT-MOE-SHAPES-20261118/
+?? mk/codegen-moe-ragged.mk
+?? mk/moe-wide.mk
+?? om/moe/moe_admit_wide.om
+?? om/moe/moe_group_wide.om
+?? om/moe/moe_ids32_wide.om
+?? om/moe/moe_maps32_wide.om
+?? om/moe/moe_plan_wide.om
+?? om/moe/moe_segs32_wide.om
+?? om/moe/moe_windows_wide.om
+?? src/cudapp_om_moe_admission_wide.c
+?? src/cudapp_om_moe_admission_wide.ident
+?? src/cudapp_om_moe_group_wide.c
+?? src/cudapp_om_moe_group_wide.ident
+?? src/cudapp_om_moe_ids32_wide.c
+?? src/cudapp_om_moe_ids32_wide.ident
+?? src/cudapp_om_moe_maps32_wide.c
+?? src/cudapp_om_moe_maps32_wide.ident
+?? src/cudapp_om_moe_plan_wide.c
+?? src/cudapp_om_moe_plan_wide.ident
+?? src/cudapp_om_moe_segs32_wide.c
+?? src/cudapp_om_moe_segs32_wide.ident
+?? src/cudapp_om_moe_windows_wide.c
+?? src/cudapp_om_moe_windows_wide.ident
+?? tests/codegen_moe_ragged_test.c
+?? tests/fp8_ragged_api_test.c
+?? tests/moe/admit-caller-wide.om
+?? tests/moe/caller_wide.c
+?? tests/moe/moe_verify_wide.om
+?? tests/moe/run_wide.sh
+?? tests/moe/wide_mutants.py
+## git diff --stat
+ om/apiviews/hostrest.om           |  22 +++++++
+ om/codegen/cg_moe.om              |  65 +++++++++++++++++++-
+ om/codegen/cg_moe_core.om         |  33 +++++++++--
+ om/moe/README.md                  |  16 +++++
+ om/units.sh                       |   2 +-
+ src/cudapp_om_ah_rest.c           |  31 ++++++++--
+ src/cudapp_om_ah_rest.ident       |   2 +-
+ src/cudapp_om_cg_moe.c            | 122 +++++++++++++++++++++++++++++++++-----
+ src/cudapp_om_cg_moe.ident        |   2 +-
+ src/cudapp_om_cg_moe2.c           |  45 ++++++++++----
+ src/cudapp_om_cg_moe2.ident       |   2 +-
+ src/omega_blackwell_codegen_moe.c |  28 ++++++---
+ src/omega_blackwell_codegen_moe.h |  13 ++++
+ src/omega_gpu_api_hostrest.h      |   1 +
+ src/omega_gpu_fp8_api.c           |  56 ++++++++++-------
+ src/omega_gpu_fp8_api.h           |   9 +++
+ tests/moe/run.sh                  |   2 +-
+ 17 files changed, 383 insertions(+), 68 deletions(-)
+## legacy byte-identical check (git diff --exit-code)
+legacy-diff-rc=0
+## om/units.sh diff
+diff --git a/om/units.sh b/om/units.sh
+index e951ee63..f1cba226 100755
+--- a/om/units.sh
++++ b/om/units.sh
+@@ -21,7 +21,7 @@ CACHE="$REAL,om/cache/digest.om,om/cache/residency.om,om/cache/artifact.om"
+ PIPE="$CACHE,om/pipeline/select.om,om/pipeline/graph.om,om/pipeline/consume.om"
+ COMP="om/components/bw_alloc.om,om/components/bw_effect.om,om/components/bw_check.om,om/components/bw_project.om,om/components/rowpipe.om,om/components/staged.om,om/components/compose.om,om/components/runtime.om"
+ ENC="om/encoder/bw_enc_sm121.om,om/encoder/bw_spec_sm121.om,om/components/encode.om"
+-MOE="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om moe_admission=$PIPE,om/moe/moe_group.om,om/moe/moe_admit.om"
++MOE="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om moe_admission=$PIPE,om/moe/moe_group.om,om/moe/moe_admit.om om/moe/moe_plan_wide.om om/moe/moe_group_wide.om om/moe/moe_ids32_wide.om om/moe/moe_maps32_wide.om om/moe/moe_segs32_wide.om om/moe/moe_windows_wide.om moe_admission_wide=$PIPE,om/moe/moe_group_wide.om,om/moe/moe_admit_wide.om"
+ CLOSURE="$REAL,om/cache/digest.om,om/moe/moe_windows.om,om/moe/moe_group.om,native/learn53/moe-closure.om"
+ OBSERVE="closure_code=$CLOSURE,om/moe/closure_code.om closure_launch=$CLOSURE,om/moe/closure_launch.om closure_dir=$CLOSURE,om/moe/closure_dir.om closure_alloc=$CLOSURE,om/moe/closure_alloc.om closure_series=$CLOSURE,om/moe/closure_series.om"
+ UNITS="${OMEGA_UNITS:-om/encoder/bw_enc_sm121.om om/cubin/cubin_elf.om om/mathlibs/mathlibs_ir.om om/encoder/ampere_enc_sm86.om om/encoder/amp_runtime.om repack=$QUANT,om/quant/repack.om quant_wire=$QUANT,om/quant/runtime.om compose=$COMP encode=$ENC cache_runtime=om/cache/residency.om,om/cache/runtime.om lease=om/cache/residency.om,om/cache/runtime.om,om/cache/lease.om slotrev=om/cache/residency.om,om/cache/slotrev.om command=om/cache/residency.om,om/cache/command.om validate=$CACHE,$COMP,$ENC,om/components/admit.om,om/cache/validate.om digest=$REAL,om/cache/digest.om,om/cache/key.om code_digest=$REAL,om/cache/digest.om,om/cache/codekey.om templates=$REAL,om/cache/digest.om,om/cache/templates.om graph=$PIPE,om/pipeline/runtime.om context_lookup=om/pipeline/context.om,om/pipeline/context_abi.om binding=$REAL,om/pipeline/binding.om $MOE closure_pack=$CLOSURE,om/moe/closure_pack.om closure_bind=$CLOSURE,om/moe/closure_bind.om closure_blob=$CLOSURE,om/moe/closure_blob.om closure_cover=$CLOSURE,om/pipeline/mccover.om,om/pipeline/coverage_entry.om closure_intent=$CLOSURE,om/pipeline/mccover.om closure_seal=$CLOSURE,om/pipeline/mccover.om,om/pipeline/seal_entry.om closure_reseal=$CLOSURE,om/pipeline/mccover.om,om/pipeline/seal_reuse.om $OBSERVE prefill_shape=om/prefill-shape/admit.om prefill_reading=om/prefill-shape/reading.om prefill_workspace=om/prefill-shape/workspace.om prefill_order=om/prefill-shape/order.om attn_mirror_plan=om/attention-mirror/plan.om attn_mirror_step=om/attention-mirror/step.om q38_runtime=om/q38-head/envelope.om,om/q38-head/plan.om q38_emit=om/components/bw_alloc.om,om/components/bw_effect.om,om/components/bw_check.om,om/components/bw_project.om,$ENC,om/q38-head/bounds.om,om/q38-head/emit.om}"
+## tests/moe/run.sh diff (lead edit, kept)
+diff --git a/tests/moe/run.sh b/tests/moe/run.sh
+index d2fd6631..10229e3c 100755
+--- a/tests/moe/run.sh
++++ b/tests/moe/run.sh
+@@ -11,7 +11,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+ : "${PIPELINE_ROOT:?Set canonical PipelineSelect checkout}"
+ T=$(mktemp -d)
+ trap 'rm -rf "$T"' EXIT HUP INT TERM
+-OMEGA_UNITS="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om tests/moe/moe_verify.om" OMEGA_UNITS_DEST="$T" sh "$ROOT/om/units.sh"
++OMEGA_UNITS="om/moe/moe_plan.om om/moe/moe_group.om om/moe/moe_ids32.om om/moe/moe_maps32.om om/moe/moe_segs32.om om/moe/moe_windows.om model_graph_group=om/graph/group.om tests/moe/moe_verify.om" OMEGA_UNITS_DEST="$T" sh "$ROOT/om/units.sh"
+ # The included canonical graph uses the same GNU/POSIX interfaces as the main build.
+ ${CC:-cc} -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -I"$ROOT/src" -c "$ROOT/tests/moe/incumbent.c" -o "$T/incumbent.o"
+ ${CC:-cc} -std=c11 -O2 -Wall -Wextra -Werror -I"$T" "$ROOT/tests/moe/caller.c" "$T"/cudapp_om_*.c "$T/incumbent.o" -Wl,--gc-sections -o "$T/moe-test"

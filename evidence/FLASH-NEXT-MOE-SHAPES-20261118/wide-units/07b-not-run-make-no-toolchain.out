@@ -1,0 +1,4 @@
+OMEGA_OMC="../omega-mv/seed/out/omc" OMEGA_BRIDGE="../omega-bridge" CC="cc" QUANT_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" CACHE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" COMPOSE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" PIPELINE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" sh tests/moe/run_wide.sh
+/home/drakestapleton/work/lanes/flash-next/moe/om/units.sh: 255: cannot open ../omega-mv/seed/out/omc: No such file
+NOT_RUN: omc is not the pinned compiler
+make: *** [mk/moe-wide.mk:11: test-moe-wide] Error 3

@@ -1,0 +1,9 @@
+wrote checked portable Omega units to /tmp/tmp.Zv6ufG7IFN
+/usr/bin/ld: /tmp/tmp.Zv6ufG7IFN/incumbent.o: in function `pf_group.isra.0':
+incumbent.c:(.text.pf_group.isra.0+0x110): undefined reference to `omega_mg_group'
+/usr/bin/ld: incumbent.c:(.text.pf_group.isra.0+0x268): undefined reference to `omega_mg_group'
+/usr/bin/ld: incumbent.c:(.text.pf_group.isra.0+0x2f4): undefined reference to `omega_mg_group'
+/usr/bin/ld: incumbent.c:(.text.pf_group.isra.0+0x370): undefined reference to `omega_mg_group'
+/usr/bin/ld: incumbent.c:(.text.pf_group.isra.0+0x50c): undefined reference to `omega_mg_group'
+collect2: error: ld returned 1 exit status
+base-run-exit=1 (expected non-zero: the baseline run.sh does not link, omega_mg_group; the one-line unit-list fix is in this branch)

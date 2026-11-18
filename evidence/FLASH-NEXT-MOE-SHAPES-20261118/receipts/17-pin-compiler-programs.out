@@ -1,0 +1,7 @@
+omc 2c824805 admit_wide: compile rc=0 run rc=0
+omc 2c824805 driver: compile rc=0 run rc=0
+omc 2c824805 driver_broken: compile rc=0 run rc=11
+omc 26540e6d admit_wide: compile rc=0 run rc=0
+omc 26540e6d driver: compile rc=0 run rc=0
+omc 26540e6d driver_broken: compile rc=0 run rc=11
+expected: admit_wide and driver run rc=0 under both compilers; driver_broken (expected count 120 instead of 119) run rc=11 under both: the driver sees a changed count

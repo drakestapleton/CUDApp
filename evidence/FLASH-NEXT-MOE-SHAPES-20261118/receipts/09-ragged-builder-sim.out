@@ -1,0 +1,11 @@
+ragged parity: 488 simulator points, worst relative error 1.178e-07
+ragged mutant 1: wrong values (bad=512 worst_rel=5.479e-01)
+ragged mutant 2: wrong values (bad=511 worst_rel=6.334e-01)
+ragged mutant 3: wrong values (bad=512 worst_rel=8.668e-01)
+ragged mutant 7: wrong values (bad=512 worst_rel=2.282e-01)
+ragged mutant 6 strict: run 0: MEM at pc 41: global access outside the declared buffers
+ragged mutant 6 slack: wrong values (bad=384 worst_rel=1.105e+00)
+ragged-capable entry equals the plain entry on 48 exact-multiple specs
+ragged stall distances: 432 kernels, 0 violations
+ragged k=640 decoded by the sm121 disassembler: 120 lines, 0 undecodable, BSSY 2, BSYNC 2
+CODEGEN MOE RAGGED PASS: 1439 checks, 0 failed

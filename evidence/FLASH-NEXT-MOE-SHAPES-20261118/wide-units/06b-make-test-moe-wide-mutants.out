@@ -1,0 +1,21 @@
+OMEGA_OMC="/home/drakestapleton/work/cudastack/bin/omc" OMEGA_BRIDGE="/home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge" CC="cc" QUANT_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" CACHE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" COMPOSE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" PIPELINE_ROOT="/home/drakestapleton/work/lanes/flash-next/moe" python3 tests/moe/wide_mutants.py
+BASELINE PASS unmutated copies
+KILLED Omega plan-map-y-base (moe_plan_wide.om: 'put mp add 1416 p get w add mul p 9 7' -> 'put mp add 1415 p get w add mul p 9 7') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega plan-slots-cap-9 (moe_plan_wide.om: 'gt get c 2 10' -> 'gt get c 2 9') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega plan-experts-cap-511 (moe_plan_wide.om: 'gt get c 3 512' -> 'gt get c 3 511') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega plan-work-cap-1407 (moe_plan_wide.om: 'gt get c 5 1408' -> 'gt get c 5 1407') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega plan-shared-flag (moe_plan_wide.om: 'put sg add b 3 1' -> 'put sg add b 3 0') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega plan-meta-version (moe_plan_wide.om: 'put m 4 2' -> 'put m 4 1') by caller_wide.c:82: CHECK(!memcmp(meta,rmeta,sizeof meta));
+KILLED Omega plan-destination-stride (moe_plan_wide.om: 'add mul t add get a 1539 1 s' -> 'add mul t get a 1539 s') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+KILLED Omega ids32-cap-1279 (moe_ids32_wide.om: 'if gt n 1280' -> 'if gt n 1279') by caller_wide.c:284: CHECK(omega_moe_ids32_wide(&result,idwire,IDS*4,IDS,ids,IDS)==0 && result==0);
+KILLED Omega maps32-y-base (moe_maps32_wide.om: 'p = add mul z 1416 i' -> 'p = add mul z 1415 i') by caller_wide.c:104: CHECK(v==rmaps[z * YB + j]);
+KILLED Omega segs32-expert-511 (moe_segs32_wide.om: 'if gt e 512' -> 'if gt e 511') by caller_wide.c:108: CHECK(omega_moe_segs32_wide(&r,seg,SEG,meta,8,dirs,DIRS,segwire,SEGW)==0 && r==0);
+KILLED Omega group-profile-511 (moe_group_wide.om: 'if eq get r 15 512' -> 'if eq get r 15 511') by caller_wide.c:332: memcpy(req,q11,sizeof q11); CHECK(group()==0); group_words(512,11);
+KILLED Omega group-min-stride-legacy (moe_group_wide.om: 'if lt get r 7 mul get r 11 16' -> 'if lt get r 7 144') by caller_wide.c:341: BAD11(7,0,2,512); BAD11(7,160,2,176); BAD11(7,513,3,512); BAD11(0,4097,3,4096);
+KILLED Omega group-ids-extent-legacy (moe_group_wide.om: 'width = mul sub k 1 4' -> 'width = ulong 32') by caller_wide.c:348: req[0]=300000; REGROUP(); BAD11(3,300000+5152,5,300000+5160); req[3]=65536; REGROUP();
+KILLED Omega windows-take-legacy (moe_windows_wide.om: 'take = div ulong 128 get c 4' -> 'take = ulong 14') by caller_wide.c:201: CHECK(v[0]==first && v[1]==(left<take?left:take) && v[2]==v[1]*c && v[2]<=128);
+KILLED Omega windows-rows-legacy (moe_windows_wide.om: 'put m 2 mul get c 1 get c 4' -> 'put m 2 mul get c 1 9') by caller_wide.c:207: CHECK(first==n && wmeta[0]==(n+take-1)/take && wmeta[1]==n && wmeta[2]==n*c && wmeta[3]==1);
+KILLED Omega windows-hidden-2561 (moe_windows_wide.om: 'if eq get c 2 2560' -> 'if eq get c 2 2561') by caller_wide.c:197: CHECK(omega_moe_windows_wide(&result,wcfg,8,wout,1024,wmeta,4)==0 && result==0);
+KILLED Omega admit-group-code-offset (moe_admit_wide.om: 'ret long add rc 80' -> 'ret long add rc 79') by admit-caller-wide.om exit 22
+KILLED Omega verifier-map-y-base (moe_verify_wide.om: 'if ne get mp add 1416 p get w add b 7' -> 'if ne get mp add 1415 p get w add b 7') by caller_wide.c:139: CHECK(plan()==0); CHECK(verify()==0);
+MOE-WIDE OMEGA MUTANTS PASS (18 of 18 source mutants killed by a specific assertion)

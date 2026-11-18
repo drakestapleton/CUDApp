@@ -1,0 +1,5 @@
+9d67b7facec4fc5a4eba5e3f93bed75da34c70ad
+9d67b7facec4fc5a4eba5e3f93bed75da34c70ad test: real-expert check reads the kernel's own row error before the controls overwrite the buffer
+2026-11-18T18:11:00Z
+aarch64
+spark-b87b

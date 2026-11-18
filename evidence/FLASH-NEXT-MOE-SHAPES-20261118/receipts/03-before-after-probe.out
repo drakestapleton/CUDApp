@@ -1,0 +1,27 @@
+=== BEFORE: base 997e105086353120d6e41805ae4973cefec7fb74 (legacy units only)
+plan legacy  slots10 experts512:   unit rc=0 result=1
+plan legacy  slots8  experts256:   unit rc=0 result=0 (the shape it serves)
+windows legacy H2560 EI640 c11:     unit rc=0 result=1
+group legacy slots11 shared512:     unit rc=0 result=1
+fp8 gate+up  k=2560 n=1280: lane_bytes 16 warps 32 plain kernel: steps 5 build 0
+fp8 down     k=640 n=2560: lane_bytes 8 warps 32 plain kernel: steps 0 build -1
+dec GROUP slots=11:                 build 0 (kernel is shape-generic; simulator test: tests/codegen_dec_group_sim_test.c)
+dec RES COMBINE groups=11 w2048:    build -1 (NOT in this slice)
+dec RES COMBINE groups=9 w2560:     build -1 (NOT in this slice)
+router experts=512 shared:          build -1 (NOT in this slice)
+router experts=256 shared (twin):   build 0
+=== AFTER: this head
+plan legacy  slots10 experts512:   unit rc=0 result=1
+plan legacy  slots8  experts256:   unit rc=0 result=0 (the shape it serves)
+plan wide    slots10 experts512:   unit rc=0 result=0 work=11 segments=11
+windows legacy H2560 EI640 c11:     unit rc=0 result=1
+windows wide   H2560 EI640 c11:     unit rc=0 result=0 windows=1 rows=121
+group legacy slots11 shared512:     unit rc=0 result=1
+group wide   slots11 shared512:     unit rc=0 result=0
+fp8 gate+up  k=2560 n=1280: lane_bytes 16 warps 32 plain kernel: steps 5 build 0; ragged kernel: steps 5 build 0, used by device/record form 0, by host-staged form 0
+fp8 down     k=640 n=2560: lane_bytes 8 warps 32 plain kernel: steps 0 build -1; ragged kernel: steps 3 build 0, used by device/record form 1, by host-staged form 0
+dec GROUP slots=11:                 build 0 (kernel is shape-generic; simulator test: tests/codegen_dec_group_sim_test.c)
+dec RES COMBINE groups=11 w2048:    build -1 (NOT in this slice)
+dec RES COMBINE groups=9 w2560:     build -1 (NOT in this slice)
+router experts=512 shared:          build -1 (NOT in this slice)
+router experts=256 shared (twin):   build 0

@@ -1,0 +1,21 @@
+OMEGA_OMC=/home/drakestapleton/workspace/omega-review/seed/out/omc
+2c82480596bbdc50cda9626866209ef662d5834f278f839ff4ce0250c495029f  /home/drakestapleton/workspace/omega-review/seed/out/omc
+OMEGA_BRIDGE=/home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge
+29d9cff72676bcef41a067bdcf4d8b0711042bcd
+f04bc8dc3a898c374016268f5414bfc5f4ee801d18017c379fda6229fd5fbab4  /home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge/src/toc.om
+a3a455bd77381e132215924295763e8728889d7d578278ae376de78324be8629  /home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge/tools/bridge-seeded
+836cbf9ef8a3c4ee82b0458070884405bc8296f83b10f933556bf27750bb3661  /home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge/src/freest.om
+17d7412a4dedfe4a2fb57c979cf02a9df21ff9499d78ea9d65d4f4bbf03702dc  /home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge/tools/bridge-freest
+--- om/units.sh pins
+7:OMC_PIN=2c82480596bbdc50cda9626866209ef662d5834f278f839ff4ce0250c495029f
+9:CONVERTER_PIN=f04bc8dc3a898c374016268f5414bfc5f4ee801d18017c379fda6229fd5fbab4
+10:FRONTEND_PIN=a3a455bd77381e132215924295763e8728889d7d578278ae376de78324be8629
+11:FREEST_CONVERTER_PIN=836cbf9ef8a3c4ee82b0458070884405bc8296f83b10f933556bf27750bb3661
+12:FREEST_FRONTEND_PIN=17d7412a4dedfe4a2fb57c979cf02a9df21ff9499d78ea9d65d4f4bbf03702dc
+--- PIN file (scope: backend/amd/kfd/launch only, REPIN)
+omega-mv 64d6db3bb8a0c6b4a4f5334b75191abf77c66ab9
+omc-sha256 26540e6de62402d5784b30b24d7c6faae488137c1f8a4b3e784fd0b5d5528991
+26540e6de62402d5784b30b24d7c6faae488137c1f8a4b3e784fd0b5d5528991  /home/drakestapleton/work/lanes/flash-next/moe-tools/omc-64d6
+--- the bridge frontend refuses the PIN compiler
+seeded frontend fingerprint mismatch
+bridge-seeded-with-PIN-omc rc=65

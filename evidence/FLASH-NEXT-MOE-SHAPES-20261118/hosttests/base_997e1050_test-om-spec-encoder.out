@@ -1,0 +1,5 @@
+cc -std=gnu11 -Wall -Wextra -Werror -O2 -Isrc  -o build/sm121dis tools/sm121dis/sm121dis.c src/omega_sm121_disasm.c src/cudapp_om_sm121_dis.c src/cudapp_om_words.c
+OMEGA_BRIDGE="/home/drakestapleton/work/dra485-fp8rows-20261117/omega-bridge" SM121DIS="build/sm121dis"  sh tools/test_bw_spec_encoder.sh
+curl: (22) The requested URL returned error: 404
+make: *** [mk/om-encoder.mk:87: test-om-spec-encoder] Error 22
+exit=2

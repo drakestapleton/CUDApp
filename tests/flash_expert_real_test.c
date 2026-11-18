@@ -122,6 +122,8 @@ int main(int argc, char **argv) {
         }
         printf("down grouped launch k=640 n=2560: ragged, lane_bytes %u rows %u warps %u (launch uses %u): worst relative error %.3e over %u groups\n", dsp8.lane_bytes, dsp8.rows, dsp8.warps, dsp.warps, worst, groups);
 
+        const double noise = rc == 0 ? fabs((double)y[100] - dn_ref[100]) / dn_mag[100] : INFINITY;
+
         /* negative controls on the same bytes, each beside the passing run above */
         OmegaFp8GemvSpec m7 = dsp8; m7.mutant = 7;      /* tail step never run */
         const int r7 = sim_gemv(&m7, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
@@ -129,15 +131,14 @@ int main(int argc, char **argv) {
         CHECK(r7 == 0 && b7 > DN / 2, "mutant 7 (tail step never run) must fail on the real bytes: %zu rows wrong, worst %.3e", b7, w7);
         printf("mutant 7 on the real bytes: %zu of %u rows wrong (worst relative error %.3e)\n", b7, DN, w7);
         uint8_t keep = dw[100 * DK + 600];
-        /* Sensitivity, measured: ONE flipped mantissa bit in a tail weight of row 100 moves that row by about 3e-5 of sum |terms|, which is
+        /* Sensitivity, measured: ONE flipped exponent bit in a tail weight of row 100 moves that row by about 3e-5 of sum |terms|, which is
          * BELOW the parity tolerance TOL (3e-5), so the parity check alone cannot see it; it is still ~100x above the kernel's own noise
          * (3e-8 here), so the row difference is asserted to lie between the two. The 448-valued weight below is the control the tolerance can see. */
-        const double noise = fabs((double)y[100] - dn_ref[100]) / dn_mag[100];
         dw[100 * DK + 600] = (uint8_t)(keep ^ 0x08);
         const int r1 = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         const double d1 = r1 == 0 ? fabs((double)y[100] - dn_ref[100]) / dn_mag[100] : 0;
-        CHECK(r1 == 0 && d1 > 1e-6 && d1 < TOL && noise < 1e-7, "one flipped tail mantissa bit: row 100 differs by %.3e of sum|terms| (kernel noise %.3e, tolerance %.0e)", d1, noise, TOL);
-        printf("one flipped tail mantissa bit: row 100 differs by %.3e (kernel noise %.3e): visible to the kernel, below the parity tolerance %.0e\n", d1, noise, TOL);
+        CHECK(r1 == 0 && d1 > 1e-6 && d1 < TOL && noise < 1e-7, "one flipped tail exponent bit: row 100 differs by %.3e of sum|terms| (kernel noise %.3e, tolerance %.0e)", d1, noise, TOL);
+        printf("one flipped tail exponent bit: row 100 differs by %.3e (kernel noise %.3e): visible to the kernel, below the parity tolerance %.0e\n", d1, noise, TOL);
         dw[100 * DK + 600] = 0x7e;                     /* one weight in the tail columns of row 100 becomes 448 (the largest finite e4m3 code) */
         const int rb = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         size_t bb = 0; const double wb = rb == 0 ? vs_ref(y, dn_ref, dn_mag, DN, &bb) : 1;
@@ -145,7 +146,7 @@ int main(int argc, char **argv) {
         printf("one changed weight in the tail columns: %zu row(s) wrong (worst %.3e)\n", bb, wb);
         dw[100 * DK + 600] = keep;
         const uint16_t keep_s = ds[4];                 /* scale grid [20][5]: row block 0, column block 4 (the tail block), rows 0..127 */
-        ds[4] ^= 0x0040;                               /* top mantissa bit of that scale */
+        ds[4] ^= 0x0040;                               /* top exponent bit of that scale */
         const int rs = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         size_t bs = 0; const double ws = rs == 0 ? vs_ref(y, dn_ref, dn_mag, DN, &bs) : 1;
         CHECK(rs == 0 && bs >= 100, "a changed tail-block scale must be caught: %zu rows wrong, worst %.3e", bs, ws);

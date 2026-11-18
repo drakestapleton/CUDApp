@@ -101,7 +101,7 @@ def main():
             allowed_status = (1,)
             if isinstance(expect, tuple) and expect[1] in text:
                 witness = expect[1]
-                allowed_status = (1,)34
+                allowed_status = (-signal.SIGABRT, 128 + signal.SIGABRT)
             if result.returncode not in allowed_status or witness not in text or (forbid and forbid in text):
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
             print(f"KILLED {name} rc={result.returncode} ('{witness}')", flush=True)

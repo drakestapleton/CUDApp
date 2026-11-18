@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
         printf("one changed weight in the tail columns: %zu row(s) wrong (worst %.3e)\n", bb, wb);
         dw[100 * DK + 600] = keep;
         const uint16_t keep_s = ds[4];                 /* scale grid [20][5]: row block 0, column block 4 (the tail block), rows 0..127 */
-        ds[4] ^= 0x0040;                               /* top exponent bit of that scale */
+        ds[4] ^= 0x0040;                               /* top fraction bit of that BF16 scale */
         const int rs = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         size_t bs = 0; const double ws = rs == 0 ? vs_ref(y, dn_ref, dn_mag, DN, &bs) : 1;
         CHECK(rs == 0 && bs >= 100, "a changed tail-block scale must be caught: %zu rows wrong, worst %.3e", bs, ws);

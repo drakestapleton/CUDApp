@@ -135,9 +135,8 @@ int main(int argc, char **argv) {
         CHECK(r7 == 0 && b7 > DN / 2, "mutant 7 (tail step never run) must fail on the real bytes: %zu rows wrong, worst %.3e", b7, w7);
         printf("mutant 7 on the real bytes: %zu of %u rows wrong (worst relative error %.3e)\n", b7, DN, w7);
         uint8_t keep = dw[row * DK + col];
-        /* Sensitivity, measured: ONE flipped exponent bit in a tail weight of the selected row moves that row by about 3e-5 of sum |terms|, which is
-         * BELOW the parity tolerance TOL (3e-5), so the parity check alone cannot see it; it is still ~100x above the kernel's own noise
-         * (3e-8 here), so the row difference is asserted to lie between the two. The 448-valued weight below is the control the tolerance can see. */
+        /* The float64 reference selects a tail weight whose flipped exponent bit is detectable
+         * above roundoff but below TOL. Replacing the same weight with 448 must cross TOL. */
         dw[row * DK + col] = (uint8_t)(keep ^ 0x08);
         const int r1 = sim_gemv(&dsp8, &DW, 1, ids, arows, 1, y, 3, 0, msg, sizeof msg);
         const double d1 = r1 == 0 ? fabs((double)y[row] - dn_ref[row]) / dn_mag[row] : 0;

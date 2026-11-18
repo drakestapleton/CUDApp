@@ -63,9 +63,9 @@ def build(out, test, variable, c_file):
 
 
 def main():
-    lib = ROOT / "build/libomega_gpu.a"
+    lib = Path(os.environ.get("OUT_DIR", ROOT / "build")) / "libomega_gpu.a"
     if not lib.exists():
-        raise RuntimeError("build/libomega_gpu.a is missing: run make first")
+        raise RuntimeError(f"{lib} is missing: run make first")
     with tempfile.TemporaryDirectory(prefix="omega-ragged-base-") as directory:
         base = Path(directory)
         shutil.copy(lib, base / "libomega_gpu.a")
@@ -96,12 +96,14 @@ def main():
             result = run([str(out / test)])
             text = result.stdout + result.stderr
             forbid = FORBID.get(name)
-            alternatives = expect if isinstance(expect, tuple) else (expect,)
-            # the API test links the frozen C oracle: a policy mutant that disagrees with it aborts (rc 134) before the truth table speaks
-            exit_ok = result.returncode == 1 or (isinstance(expect, tuple) and result.returncode == 134)
-            if not exit_ok or not any(a in text for a in alternatives) or (forbid and forbid in text):
+            witness = expect if isinstance(expect, str) else expect[0]
+            required_status = 1
+            if isinstance(expect, tuple) and expect[1] in text:
+                witness = expect[1]
+                required_status = 134
+            if result.returncode != required_status or witness not in text or (forbid and forbid in text):
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
-            print(f"KILLED {name} rc=1 ('{expect}')", flush=True)
+            print(f"KILLED {name} rc={result.returncode} ('{witness}')", flush=True)
             killed += 1
     print(f"CODEGEN MOE RAGGED MUTANTS PASS ({killed} source-mutant controls)")
 

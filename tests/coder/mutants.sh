@@ -12,7 +12,10 @@ W=${2:-$(mktemp -d)}
 mkdir -p "$W"
 SRC=$ROOT/om/coder/erc.om
 
-QUICK=1 bash "$HERE/synthetic.sh" "$OMC" "$W/base" > "$W/base.log" 2>&1 || { echo "ERC1 MUTANTS FAIL: the unmodified tool does not pass"; tail -5 "$W/base.log"; exit 1; }
+# Every suite run has a wall-clock limit (MUTANT_TIMEOUT seconds): a mutant that makes the decoder loop is
+# reported as MUTANT-HUNG and counts as not caught. MUTANT_FUZZ_N sets the random-damage count per run.
+TMO=${MUTANT_TIMEOUT:-900}
+QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-60} timeout "$TMO" bash "$HERE/synthetic.sh" "$OMC" "$W/base" > "$W/base.log" 2>&1 || { echo "ERC1 MUTANTS FAIL: the unmodified tool does not pass (or ran over ${TMO}s)"; tail -5 "$W/base.log"; exit 1; }
 echo "baseline: $(tail -1 "$W/base.log")"
 
 # name|sed expression
@@ -41,7 +44,10 @@ for m in "${MUTANTS[@]}"; do
     mkdir -p "$W/m"
     sed -e "$expr" "$SRC" > "$W/m/erc.om"
     if cmp -s "$SRC" "$W/m/erc.om"; then echo "MUTANT-INVALID $name: the edit changed nothing"; continue; fi
-    if ERC_SRC="$W/m/erc.om" QUICK=1 bash "$HERE/synthetic.sh" "$OMC" "$W/m" > "$W/m.log" 2>&1; then
+    ERC_SRC="$W/m/erc.om" QUICK=1 FUZZ_N=${MUTANT_FUZZ_N:-60} timeout "$TMO" bash "$HERE/synthetic.sh" "$OMC" "$W/m" > "$W/m.log" 2>&1; rc=$?
+    if [ "$rc" = 124 ]; then
+        echo "MUTANT-HUNG $name: no verdict within ${TMO}s"
+    elif [ "$rc" = 0 ]; then
         echo "MUTANT-SURVIVED $name"
     elif grep -q "FAIL: compile" "$W/m.log"; then
         echo "MUTANT-INVALID $name: it does not compile, so it proves nothing"

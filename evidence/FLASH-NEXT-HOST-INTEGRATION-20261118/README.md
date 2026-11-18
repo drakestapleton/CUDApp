@@ -12,3 +12,5 @@ Run from the source tree on Spark with the repository's pinned compilers and bri
     make test-expert-coder-mutants
 
 The coder runner caps each deliberately altered process's individual file size and requires a specific failed assertion. The code-generation runner checks the reported cause and process status, including the operation-25 oracle diagnostic when it aborts on a mismatch. The event logs retain every observed status.
+
+The broad host run initially hit a 404 while retrieving the specification encoder's compiler. We extracted the Git blob recorded in tools/c5/omc.pin from the authoritative omega-mv repository, verified its SHA-256, and reran make test-om-spec-encoder with OMC pointing to it. The full specification encoder/decoder test passed. See spec-oracle.log.

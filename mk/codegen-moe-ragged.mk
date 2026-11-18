@@ -8,12 +8,12 @@ CARRIED_HOST_TESTS += test-codegen-moe-ragged test-fp8-ragged-api
 $(OUT_DIR)/codegen_moe_ragged_test: tests/codegen_moe_ragged_test.c tests/bw_warp_sim.h $(CG_MOE_SRCS) $(OUT_DIR)/libomega_gpu.a | $(OUT_DIR)
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ tests/codegen_moe_ragged_test.c $(CG_MOE_SRCS) $(OUT_DIR)/libomega_gpu.a -lpthread -lm
 test-codegen-moe-ragged: $(OUT_DIR)/codegen_moe_ragged_test
-	./$(OUT_DIR)/codegen_moe_ragged_test
+	"$(abspath $<)"
 RAGGED_API_OVERRIDE ?=
 $(OUT_DIR)/fp8_ragged_api_test: tests/fp8_ragged_api_test.c src/omega_gpu_api_hostrest.h src/omega_gpu_fp8_api.h $(RAGGED_API_OVERRIDE) $(OUT_DIR)/libomega_gpu.a | $(OUT_DIR)
 	$(CC) $(CFLAGS) -o $@ tests/fp8_ragged_api_test.c $(RAGGED_API_OVERRIDE) $(OUT_DIR)/libomega_gpu.a -lpthread -lm
 test-fp8-ragged-api: $(OUT_DIR)/fp8_ragged_api_test
-	./$(OUT_DIR)/fp8_ragged_api_test
+	"$(abspath $<)"
 # Source mutants (not in make test, like test-api-plan-mutants): each must be killed by the test's own failure.
 .PHONY: test-codegen-moe-ragged-mutants
 test-codegen-moe-ragged-mutants: $(OUT_DIR)/libomega_gpu.a
@@ -23,4 +23,4 @@ test-codegen-moe-ragged-mutants: $(OUT_DIR)/libomega_gpu.a
 $(OUT_DIR)/flash_expert_real_test: tests/flash_expert_real_test.c tests/fp8_sim_gemv.h tests/bw_warp_sim.h $(OUT_DIR)/libomega_gpu.a | $(OUT_DIR)
 	$(CC) $(CFLAGS) -ffp-contract=off -Itests -o $@ tests/flash_expert_real_test.c $(OUT_DIR)/libomega_gpu.a -lpthread -lm
 test-flash-expert-real: $(OUT_DIR)/flash_expert_real_test
-	sh tests/flash_expert/run.sh
+	FLASH_EXPERT_BIN="$(abspath $<)" sh tests/flash_expert/run.sh

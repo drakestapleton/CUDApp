@@ -1,0 +1,27 @@
+cc -std=gnu11 -Wall -Wextra -Werror -MMD -MP -D_GNU_SOURCE -O2 -Isrc -I./m16 -I./nvrm -I./third_party/nvidia-open-580.173.02/src/common/sdk/nvidia/inc -I./third_party/nvidia-open-580.173.02/kernel-open/common/inc -I./third_party/nvidia-open-580.173.02/kernel-open/nvidia-uvm -I./third_party/nvidia-open-580.173.02/src/nvidia/arch/nvalloc/unix/include -I./third_party/aien-gpu-abi1 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_PFHOST_ADMIT=0 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_TC=0 -DCUDAPP_MIGRATION_PENDING_C_CODEGEN_TC_HOST=0 -DCUDAPP_MIGRATION_PENDING_C_GEMM_BUILDER=0 -DCUDAPP_MIGRATION_PENDING_GEMM_EX=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM_STRUCT=0 -DCUDAPP_MIGRATION_PENDING_C_NVRM_ALLOC=0 -DCUDAPP_MIGRATION_PENDING_C_SUBMIT=0 -ffp-contract=off -Itests -o /home/drakestapleton/work/lanes/flash-next/integrated-host-proof/build/flash_expert_real_test tests/flash_expert_real_test.c /home/drakestapleton/work/lanes/flash-next/integrated-host-proof/build/libomega_gpu.a -lpthread -lm
+FLASH_EXPERT_BIN="/home/drakestapleton/work/lanes/flash-next/integrated-host-proof/build/flash_expert_real_test" sh tests/flash_expert/run.sh
+gate_w.bin shard=model-00002-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.gate_proj.weight dtype=F8_E4M3 shape=[640, 2560] file_offset=731214008 bytes=1638400 sha256=eb758d0109f5ddcaa071c54905f6e527189f9bae4534d1f12433252a95aff688
+up_w.bin shard=model-00002-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.up_proj.weight dtype=F8_E4M3 shape=[640, 2560] file_offset=732852408 bytes=1638400 sha256=c65aec51b13f6a8688b6530fd0a7a6c8075851d8846b5f06d33e597dd6ff08b0
+down_w.bin shard=model-00003-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.down_proj.weight dtype=F8_E4M3 shape=[2560, 640] file_offset=520403536 bytes=1638400 sha256=d2f5678e85fd87c802415cd05d359122d0d9e98f4a5880a35b91c1b520c0c7df
+gate_s.bin shard=model-00002-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.gate_proj.weight_scale_inv dtype=BF16 shape=[5, 20] file_offset=372008 bytes=200 sha256=57db742c7fc9cb9c287d3b35be3bb62341dbd55219a7fbb98e811e454d9deae2
+up_s.bin shard=model-00002-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.up_proj.weight_scale_inv dtype=BF16 shape=[5, 20] file_offset=372208 bytes=200 sha256=6edcab9c6d3aac0137f09023c0b9e1c4e579c0895e3f10cf8ee57ba7c91bf5c8
+down_s.bin shard=model-00003-of-00131.safetensors tensor=model.language_model.layers.0.mlp.experts.3.down_proj.weight_scale_inv dtype=BF16 shape=[20, 5] file_offset=189128 bytes=200 sha256=3870d89fdc66710e2aef2b35b65339d01560350f86a3bc394c41a2de591cb027
+tail control row=100 col=600
+x.f32 sha256=73e7a3d940c793ea146ee030343d76d13a42b2e4a801b2a8d4486e14fab863d1
+gu_ref.f64 sha256=a622a2293919fe5ff45e63f8e6506c8f3a8cbbe931eff46cf9b434c2c8a71ff6
+gu_mag.f64 sha256=89fe42706aa5c1162995acdf339d76aad3d777090af6af2ffb52c919334f0c66
+a.f32 sha256=2e7f74cdd76c6cc875523fe5378461c01f642448bbad3242a9f41ac3b6da90e3
+dn_ref.f64 sha256=ee82c3ae50566694d6daae8beb8ef87c9e2e78342f139f489388486188eef2d1
+dn_mag.f64 sha256=0bda18449b9917f0be8e8dfb8c826a17f8fdc31e1bd121305b978d60ec2f0840
+layer=0 expert=3 numpy=1.26.4
+gate_y_range=[-2.0211,1.75607] up_y_range=[-2.55122,2.49971] down_y_range=[-0.257415,0.211439]
+gate/up: C double oracle vs Python float64 reference: worst relative difference 0.000e+00
+down: C double oracle vs Python float64 reference: worst relative difference 4.144e-17
+gate/up grouped launch    k=2560 n=1280: lane_bytes 16 rows 1 warps 8 (sim) depth 0 coal 1: worst relative error 7.549e-09 over 3 group(s)
+gate/up single projection k=2560 n=1280: lane_bytes 16 rows 1 warps 8 (sim) depth 5 coal 1: worst relative error 7.549e-09 over 1 group(s)
+down grouped launch k=640 n=2560: ragged, lane_bytes 8 rows 1 warps 8 (launch uses 32): worst relative error 3.187e-08 over 3 groups
+mutant 7 on the real bytes: 2559 of 2560 rows wrong (worst relative error 2.042e-01)
+one flipped tail exponent bit: the selected row differs by 2.859e-05 (kernel noise 3.453e-09): visible to the kernel, below the parity tolerance 3e-05
+one changed weight in the tail columns: 1 row(s) wrong (worst 1.563e-04)
+one changed tail-block scale: 127 rows wrong (worst 3.126e-02)
+FLASH EXPERT REAL PASS: 17 checks, 0 failed

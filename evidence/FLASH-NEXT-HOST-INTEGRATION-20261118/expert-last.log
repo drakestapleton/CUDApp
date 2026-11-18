@@ -1,0 +1,25 @@
+gate_w.bin shard=model-00119-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.gate_proj.weight dtype=F8_E4M3 shape=[640, 2560] file_offset=1504540856 bytes=1638400 sha256=e10f732b42a97f77679a32d4d14645f3e3cca9337a4cc4a1451a72964603983c
+up_w.bin shard=model-00119-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.up_proj.weight dtype=F8_E4M3 shape=[640, 2560] file_offset=1506179256 bytes=1638400 sha256=7b69bf8faa4612a30b36276a87c00fe0ba93ef1378251b5c6b4426e333e3a1a3
+down_w.bin shard=model-00120-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.down_proj.weight dtype=F8_E4M3 shape=[2560, 640] file_offset=1023068656 bytes=1638400 sha256=dabf52586fcf62043a5822b55b1a9f82e4bc2390a4500e5064ac361aed6173cd
+gate_s.bin shard=model-00119-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.gate_proj.weight_scale_inv dtype=BF16 shape=[5, 20] file_offset=468456 bytes=200 sha256=f2cc6efbf20f7ddaa02865615bb6a817fc53cac186f865f433bdd8265f53b3f4
+up_s.bin shard=model-00119-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.up_proj.weight_scale_inv dtype=BF16 shape=[5, 20] file_offset=468656 bytes=200 sha256=5b991b893629258e1b8a44bf59d0652a82b68ae1b4c4ec69ca596cad67e07648
+down_s.bin shard=model-00120-of-00131.safetensors tensor=model.language_model.layers.47.mlp.experts.511.down_proj.weight_scale_inv dtype=BF16 shape=[20, 5] file_offset=238792 bytes=200 sha256=68aa58878b0d463b6bb80349871241362bafa9123fded8608115a66fa4c06569
+tail control row=0 col=512
+x.f32 sha256=73e7a3d940c793ea146ee030343d76d13a42b2e4a801b2a8d4486e14fab863d1
+gu_ref.f64 sha256=b38eefb47604968e816b2a7cfbf5d21e59095fd7e960c39aac3a9eacf0ba6eae
+gu_mag.f64 sha256=55f02f499ccdfd01b14b19d6088eb92f5cdd7c3db9935396c7d813c5c57ee00f
+a.f32 sha256=1108d934e5399b51afa1d83c7cacf547766cad5c4d28424f83919f06578071b2
+dn_ref.f64 sha256=fa8ba79a45abce43252f060698639ad8dde86a1a32875e2816b6360df8465ad9
+dn_mag.f64 sha256=a2cce79fb1e4bef1198cae3ae01cc2cd3a1f534c6c655a606ff90cc2c777d296
+layer=47 expert=511 numpy=1.26.4
+gate_y_range=[-2.61316,2.48699] up_y_range=[-3.17536,2.87243] down_y_range=[-0.589495,0.530699]
+gate/up: C double oracle vs Python float64 reference: worst relative difference 0.000e+00
+down: C double oracle vs Python float64 reference: worst relative difference 5.399e-17
+gate/up grouped launch    k=2560 n=1280: lane_bytes 16 rows 1 warps 8 (sim) depth 0 coal 1: worst relative error 9.184e-09 over 3 group(s)
+gate/up single projection k=2560 n=1280: lane_bytes 16 rows 1 warps 8 (sim) depth 5 coal 1: worst relative error 9.184e-09 over 1 group(s)
+down grouped launch k=640 n=2560: ragged, lane_bytes 8 rows 1 warps 8 (launch uses 32): worst relative error 2.801e-08 over 3 groups
+mutant 7 on the real bytes: 2559 of 2560 rows wrong (worst relative error 2.081e-01)
+one flipped tail exponent bit: the selected row differs by 1.702e-05 (kernel noise 9.280e-09): visible to the kernel, below the parity tolerance 3e-05
+one changed weight in the tail columns: 1 row(s) wrong (worst 3.404e-03)
+one changed tail-block scale: 128 rows wrong (worst 7.321e-02)
+FLASH EXPERT REAL PASS: 17 checks, 0 failed

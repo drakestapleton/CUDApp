@@ -1,0 +1,19 @@
+bash tests/coder/mutants.sh "/home/drakestapleton/work/lanes/flash-next/integration/../omc-pin/omc" "/home/drakestapleton/work/lanes/flash-next/integrated-host-proof/bounded/expert-coder-mutants"
+baseline: ERC1 SYNTHETIC PASS 127 checks
+MUTANT-CAUGHT final-state check removed: ERC1 MUTATION WITNESS: a stream bit flip exists that only the final-state check refuses (FINAL)
+MUTANT-CAUGHT leftover-bytes check removed: ERC1 MUTATION WITNESS: stream one byte long: rc=0 want refused LEFTOVER row 20; stderr= stdout=
+MUTANT-CAUGHT stream-exhausted check removed: ERC1 MUTATION WITNESS: stream one byte short: rc=0 want refused EXHAUST row 20; stderr= stdout=
+MUTANT-CAUGHT state range checks removed: ERC1 MUTATION WITNESS: state 0xffffffff: rc=0 want refused STATE row 20; stderr= stdout=
+MUTANT-CAUGHT header CRC compare removed: ERC1 MUTATION WITNESS: frequency table bit flip: rc=3 want refused HDRCRC row -; stderr=erc: refused FREQ stdout=
+MUTANT-CAUGHT frequency-sum check removed: ERC1 MUTATION WITNESS: forged table, sum is not 2^14: rc=0 want refused FREQ row -; stderr= stdout=rows=64 cols=512 raw_bytes=32768 coded_bytes=3520 stream_bytes=2584 matrix_crc32
+MUTANT-CAUGHT offset checks removed: ERC1 MUTATION WITNESS: forged last offset +1: rc=0 want refused OFFSET row -; stderr= stdout=rows=64 cols=512 raw_bytes=32768 coded_bytes=3520 stream_bytes=2584 matrix_crc32
+MUTANT-CAUGHT total-length check removed: ERC1 MUTATION WITNESS: total_len bit flip: rc=3 want refused LENGTH row -; stderr=erc: refused OFFSET stdout=
+MUTANT-CAUGHT row CRC-16 compare removed: ERC1 MUTATION WITNESS: stream bit flip (row 20), decode-row: rc=3 want refused ROWCRC row 20; stderr=erc: refused LEFTOVER row 20 stdout=
+MUTANT-CAUGHT matrix CRC-32 compare removed: OK
+MUTANT-CAUGHT encoder renormalisation bound wrong: ERC1 MUTATION WITNESS: s1x4096: decode
+MUTANT-CAUGHT decoder drops the slot bias: ERC1 MUTATION WITNESS: s1x4096: decode
+MUTANT-CAUGHT encoder uses another cumulative frequency: ERC1 MUTATION WITNESS: s1x4096: decode
+MUTANT-CAUGHT CRC-16 polynomial changed: ERC1 MUTATION WITNESS: CRC-32 of 123456789 is cbf43926 and CRC-16/CCITT-FALSE is 29b1
+MUTANT-CAUGHT CRC-32 polynomial changed: ERC1 MUTATION WITNESS: s11a: matrix_crc32 equals the gzip trailer CRC32 (d202ef8d)
+MUTANT-CAUGHT header CRC covers one byte less in the encoder: ERC1 MUTATION WITNESS: s11a: decode
+ERC1 MUTANTS PASS 16 of 16 caught

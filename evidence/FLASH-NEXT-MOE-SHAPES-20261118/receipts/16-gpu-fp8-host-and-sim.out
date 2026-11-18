@@ -1,0 +1,4 @@
+sim B k17408 lb16 r2 w8 (Qwen3.8-27B down width, step kernel) rc=0 worst_rel=1.111e-08 bad=0 identical_to_default=1
+sim A+B k17408 lb16 r2 w8 (Qwen3.8-27B down width, step kernel) rc=0 worst_rel=1.111e-08 bad=0 identical_to_default=1
+sim A/B battery: 54/54 runs bit-identical to the default
+gpu_fp8_api_test: 214 checks, 0 failed: PASS

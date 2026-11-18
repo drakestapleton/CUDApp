@@ -1,0 +1,1 @@
+bwrap --dev-bind / / --dev /dev --proc /proc -- taskset -c 10-14 nice -n 10 make -j4 build/codegen_moe_ragged_test >/dev/null 2>&1; bwrap --dev-bind / / --dev /dev --proc /proc -- taskset -c 10-14 nice -n 10 ./build/codegen_moe_ragged_test

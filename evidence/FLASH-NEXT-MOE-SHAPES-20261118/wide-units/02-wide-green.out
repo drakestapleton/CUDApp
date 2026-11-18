@@ -1,0 +1,49 @@
+generating portable unit moe_plan (bridge-seeded)
+generating portable unit moe_group (bridge-seeded)
+generating portable unit moe_ids32 (bridge-seeded)
+generating portable unit moe_maps32 (bridge-seeded)
+generating portable unit moe_segs32 (bridge-seeded)
+generating portable unit moe_windows (bridge-seeded)
+generating portable unit moe_plan_wide (bridge-seeded)
+generating portable unit moe_group_wide (bridge-seeded)
+generating portable unit moe_ids32_wide (bridge-seeded)
+generating portable unit moe_maps32_wide (bridge-seeded)
+generating portable unit moe_segs32_wide (bridge-seeded)
+generating portable unit moe_windows_wide (bridge-seeded)
+generating portable unit moe_verify_wide (bridge-seeded)
+generating portable unit bw_identity (bridge-seeded)
+generating portable unit bw_cpui (bridge-seeded--runtime-views)
+generating portable unit bw_cpuf16 (bridge-seeded--runtime-views)
+generating portable unit bw_cpubf16 (bridge-seeded--runtime-views)
+generating portable unit bw_shape (bridge-seeded--runtime-views)
+generating portable unit bw_name (bridge-seeded--runtime-views)
+generating portable unit fixture_verify (bridge-freest)
+generating portable unit revision (bridge-freest)
+generating portable unit epoch (bridge-freest)
+generating portable unit f16 (bridge-freest)
+generating portable unit leftovers (bridge-freest)
+generating portable unit bw_scalar (bridge-freest)
+generating portable unit streams_xq (bridge-freest)
+wrote checked portable Omega units to /tmp/tmp.ncQcPodhM1
+MOE-WIDE HOST PASS: 146 plans (35B shape == legacy units; Flash-Next 512x10+shared == C reference and rank verifier), 84 refusals with passing twins, GROUP 9/11, windows 14/11
+MOE-WIDE-ADMIT HOST PASS: actual selector/cache at 9 and 11 contributions, pin/acquire/retire/unpin, cross-profile/short-table/stride/stale/wrong-family refusals
+2c82480596bbdc50cda9626866209ef662d5834f278f839ff4ce0250c495029f  /home/drakestapleton/work/cudastack/bin/omc
+7f9cb9de57efc17e74a312852c1eb498a4415e5a3cda100a31cab9c22c88baa5  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_admit_wide.om
+1d362440c16bfdeb2c7ca9a041f0c5c281d84278c623aad94e33ff5bea4da523  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_group_wide.om
+af637bd77a498f7d6abff036245cee205faa297b69c94ab8f91268d9d71d8596  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_ids32_wide.om
+a863a5d43e8904c01e74828a4ba87d52fda03b98620173ea420694e2b90dc762  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_maps32_wide.om
+80b4381812df88dcc8cb889900f87502bca20b025cadc56d11923f24e8e7ced5  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_plan_wide.om
+f885d76591ce4db7abc286a0f4309c12e75ada96a8cf5a6e7cf790a76559f642  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_segs32_wide.om
+245394b677bb5ab76244a9fe2d0c123f643dc5418d3d6b5b0eeeab21c1ae0dd1  /home/drakestapleton/work/lanes/flash-next/moe/om/moe/moe_windows_wide.om
+b2b485461381d84f02c13eb95ac4f3d11d271357546a45bcd0e760fc81687a20  /home/drakestapleton/work/lanes/flash-next/moe/tests/moe/moe_verify_wide.om
+15842df96706b892f6f0dd39d3bf0d6b1e89ec91cdb82be6d27be1ec068327a6  /home/drakestapleton/work/lanes/flash-next/moe/tests/moe/caller_wide.c
+9910ef9f43455d57473d82ea8bb70f62cd1f37d6e001711524f8f485d967f780  /home/drakestapleton/work/lanes/flash-next/moe/tests/moe/admit-caller-wide.om
+66a07e0b8e857f0a647012dfde3d5e3bb111b2e77e98aff4924f7bfbecd1556e  /tmp/tmp.ncQcPodhM1/moe-wide-test
+6c617c4d9c721540d8b3cd5cb0bc5e55a6f5a0a96cee48c98dbf1349295adb00  /tmp/tmp.ncQcPodhM1/admit
+f3022a13f73ff36eef25a259f7f372b587dd0aed8a4aa654dfcaa98482e5aed0  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_group_wide.c
+b32ce1076d6114b96b02491369435e4e0378c0eccef7be56099a5850600ed9b0  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_ids32_wide.c
+d3e8276f2c1035d7e368011ccd462a28d9cf3ecb25c3e60140bfc9f60022b85e  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_maps32_wide.c
+b662a190f1f3494c8443614fbebfbddbf6083ca8dc8ae11fb37d57ece574ba3f  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_plan_wide.c
+eb02cf7e902a998868683fd710e6c5d6876239e6112da5b36d53022c39cee6d7  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_segs32_wide.c
+837a6c3792cf6e54d8281e1f81ddecc756905199c456d7adc742c9ade819e930  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_verify_wide.c
+8cb59e0ec9272b395f16678bffe3c332d9f6c512956aa9e3aba442b4a364b3ec  /tmp/tmp.ncQcPodhM1/cudapp_om_moe_windows_wide.c

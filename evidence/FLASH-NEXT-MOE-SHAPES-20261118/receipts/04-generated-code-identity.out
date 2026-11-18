@@ -1,0 +1,6 @@
+lines=129792 accepted=21844
+lines=129792 accepted=21844
+a83cb51890fa4a51f335fc8c787910842a3158e472da820a0783e5022cf5cf2e  /tmp/identity_base.txt
+a83cb51890fa4a51f335fc8c787910842a3158e472da820a0783e5022cf5cf2e  /tmp/identity_head.txt
+129792 /tmp/identity_head.txt
+IDENTICAL: base and head give the same return code, instruction count, encoded-SASS hash, steps and shared bytes for every spec of the grid

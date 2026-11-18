@@ -505,6 +505,12 @@ ptext TBAD
 pflush 2
 ret 2
 end
+note A file offset is a signed 64-bit value: OFFSET and ROWS * COLS stay below 2^62 so that their sum fits.
+if or gt get CF 7 4611686018427387903 gt mul rows cols 4611686018427387903
+ptext TBAD
+pflush 2
+ret 2
+end
 put CF 8 mul rows cols
 ret 0
 end

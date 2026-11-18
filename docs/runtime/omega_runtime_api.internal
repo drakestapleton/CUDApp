@@ -144,6 +144,8 @@ fn omega_gpu_engine_test_set_clock # TEST ONLY: a blocked process must stay bloc
 fn omega_gpu_ex2_f32 # encoder probe kernel (MUFU.EX2, STS/BAR.SYNC/LDS, reconvergence) for chip checks
 fn omega_gpu_fp8_depth_for # takes or returns a kernel-generator type, which is backend (ADR 0043)
 fn omega_gpu_fp8_kernel_fits # takes or returns a kernel-generator type, which is backend (ADR 0043)
+fn omega_gpu_fp8_ragged_for # takes or returns a kernel-generator type, which is backend (ADR 0043)
+fn omega_gpu_fp8_set_ragged # measurement and test knob: forces or forbids the ragged-k kernel (k a multiple of 128, not of 32 * lane_bytes); not a serving setting
 fn omega_gpu_fp8_spec_for # takes or returns a kernel-generator type, which is backend (ADR 0043)
 fn omega_gpu_fp8_test_set_mutant # TEST ONLY: mutant or fault-injection hook for the decode-path batteries
 fn omega_gpu_fp8_test_set_no_fold # TEST ONLY: mutant or fault-injection hook for the decode-path batteries

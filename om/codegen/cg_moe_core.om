@@ -11,10 +11,14 @@ ret add mul r get z 0 v
 end
 
 fn moe_ok1 z view ulong 512 to bool
-if gt get z 8 ulong 5
+lim = ulong 5
+if and ne get z ulong 120 ulong 0 ne rem get z ulong 0 mul ulong 32 get z ulong 1 ulong 0
+lim = ulong 7
+end
+if gt get z 8 lim
 ret false
 end
-if and ge get z 8 ulong 4 eq get z 6 ulong 0
+if and and ge get z 8 ulong 4 lt get z 8 ulong 6 eq get z 6 ulong 0
 ret false
 end
 if gt get z 5 ulong 1
@@ -66,8 +70,13 @@ end
 if or eq k ulong 0 gt k ulong 32768
 ret false
 end
-if or ne rem k ulong 128 ulong 0 ne rem k mul ulong 32 lb ulong 0
+if ne rem k ulong 128 ulong 0
 ret false
+end
+if ne rem k mul ulong 32 lb ulong 0
+if or or ne get z ulong 120 ulong 1 ne get z ulong 9 ulong 1 ne d ulong 0
+ret false
+end
 end
 if ge add mul sub r ulong 1 k lb ulong 8388608
 ret false
@@ -102,6 +111,11 @@ end
 put z ulong 15 ulong 56
 if eq get z ulong 1 ulong 16
 put z ulong 15 ulong 57
+end
+put z ulong 121 div rem get z ulong 0 mul ulong 32 get z ulong 1 get z ulong 1
+put z ulong 122 get z ulong 10
+if and ne get z ulong 121 ulong 0 ne get z ulong 8 ulong 7
+put z ulong 122 add get z ulong 122 ulong 1
 end
 end
 
@@ -149,6 +163,10 @@ put z ulong 56 moe_alloc m ulong 1 ulong 0
 else
 put z ulong 86 moe_alloc m ulong 1 ulong 0
 put z ulong 87 moe_alloc m ulong 1 ulong 0
+end
+if ne get z ulong 121 ulong 0
+put z ulong 123 moe_alloc m ulong 1 ulong 0
+put z ulong 124 moe_alloc m ulong 1 ulong 0
 end
 end
 
@@ -623,7 +641,11 @@ if eq mode ulong 1
 ret ulong 1
 end
 if eq mode ulong 2
-ret get z ulong 10
+n = get z ulong 10
+if ne get z ulong 121 ulong 0
+n = add n ulong 1
+end
+ret n
 end
 if eq get z ulong 9 ulong 2
 n = mul get z ulong 0 ulong 4

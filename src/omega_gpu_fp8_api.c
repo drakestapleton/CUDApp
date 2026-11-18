@@ -41,6 +41,7 @@ typedef struct {
     bool exact;
     uint8_t manifest[32];
     uint32_t variant; /* 1 or 2: which generator built the kernel (part of the cache key) */
+    uint32_t ragged;  /* 1: built by the ragged-k entry point (k not a multiple of 32 * lane_bytes; part of the cache key) */
     OmegaFp8GemvSpec spec;
     OmegaBlackwellKernel kernel;
     OmegaGpuMem code;
@@ -61,6 +62,7 @@ static struct {
     int coal, coal_set, wfirst, wfirst_set; /* CUT5 variants A (coalesced output) and B (weights before x), variant 1 only; env AIEN_OMEGA_FP8_COAL / AIEN_OMEGA_FP8_WFIRST when never set */
     int deep, deep_set; /* SPEED-1B: automatic deep kernel for single projections whenever it fits (1, default) or never (0); env AIEN_OMEGA_FP8_DEEP when never set */
     int bigk, bigk_set; /* qwen38/decode-speed: single projections with k > 4096 (Qwen3.8-27B) get 16 warps and a partial-depth deep kernel when x fits; default on, env AIEN_OMEGA_FP8_BIGK when never set */
+    int ragged_mode;    /* omega_gpu_fp8_set_ragged: 0 automatic (device and record forms), 1 never, 2 every form */
     bool hooked;
     Slot cache[CACHE_SLOTS];
     unsigned next;
@@ -111,6 +113,8 @@ void omega_gpu_fp8_set_shape(uint32_t lb, uint32_t rows, uint32_t warps) {
     omega_gpu_session_lock(); g.lane_bytes = lb; g.rows = rows; g.warps = warps; cache_clear_locked(); omega_gpu_session_unlock();
 }
 void omega_gpu_fp8_set_depth(int set, uint32_t depth) { omega_gpu_session_lock(); g.depth_set = set; g.depth = depth; cache_clear_locked(); omega_gpu_session_unlock(); }
+/* mode -1: automatic (ragged kernels for the device-table and record forms only), 0: never, 1: every form. Clears the kernel cache. */
+void omega_gpu_fp8_set_ragged(int mode) { omega_gpu_session_lock(); g.ragged_mode = mode < 0 ? 0 : mode == 0 ? 1 : 2; cache_clear_locked(); omega_gpu_session_unlock(); }
 void omega_gpu_fp8_set_gpr_pad(uint32_t pad) { omega_gpu_session_lock(); g.gpr_pad = pad; omega_gpu_session_unlock(); }
 void omega_gpu_fp8_set_cta_budget(uint32_t ctas) { omega_gpu_session_lock(); g.cta_budget_set = ctas != 0; g.cta_budget = ctas ? ctas : OMEGA_GPU_FP8_MAX_CTAS; cache_clear_locked(); omega_gpu_session_unlock(); }
 void omega_gpu_fp8_test_set_mutant(int m) { omega_gpu_session_lock(); g.mutant = m; cache_clear_locked(); omega_gpu_session_unlock(); }
@@ -171,14 +175,17 @@ int omega_gpu_fp8_deep(void) { return flag_now(&g.deep, &g.deep_set, "AIEN_OMEGA
 void omega_gpu_fp8_set_bigk(int on) { flag_set(&g.bigk, &g.bigk_set, on); }
 int omega_gpu_fp8_bigk(void) { return flag_now(&g.bigk, &g.bigk_set, "AIEN_OMEGA_FP8_BIGK", 1); }
 /* codegen by variant */
-static int prog_for(int variant, const OmegaFp8GemvSpec *spec, BlackwellIRProgram *prog) {
-    return variant == 2 ? omega_blackwell_codegen_fp8_gemv2_prog(spec, prog) : omega_blackwell_codegen_fp8_gemv_prog(spec, prog);
+static int prog_for(int variant, int ragged, const OmegaFp8GemvSpec *spec, BlackwellIRProgram *prog) {
+    return variant == 2 ? omega_blackwell_codegen_fp8_gemv2_prog(spec, prog)
+         : ragged ? omega_blackwell_codegen_fp8_gemv_ragged_prog(spec, prog) : omega_blackwell_codegen_fp8_gemv_prog(spec, prog);
 }
-static int stats_for(int variant, const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs) {
-    return variant == 2 ? omega_fp8_gemv2_prog_stats(spec, insns, gprs) : omega_fp8_gemv_prog_stats(spec, insns, gprs);
+static int stats_for(int variant, int ragged, const OmegaFp8GemvSpec *spec, uint32_t *insns, uint32_t *gprs) {
+    return variant == 2 ? omega_fp8_gemv2_prog_stats(spec, insns, gprs)
+         : ragged ? omega_fp8_gemv_ragged_prog_stats(spec, insns, gprs) : omega_fp8_gemv_prog_stats(spec, insns, gprs);
 }
-static uint32_t shared_for(int variant, const OmegaFp8GemvSpec *spec) {
-    return variant == 2 ? omega_fp8_gemv2_shared_bytes(spec) : omega_fp8_gemv_shared_bytes(spec);
+static uint32_t shared_for(int variant, int ragged, const OmegaFp8GemvSpec *spec) {
+    return variant == 2 ? omega_fp8_gemv2_shared_bytes(spec)
+         : ragged ? omega_fp8_gemv_ragged_shared_bytes(spec) : omega_fp8_gemv_shared_bytes(spec);
 }
 
 /* ---- shape choice ---- */
@@ -213,19 +220,19 @@ static bool register_file_fits(uint32_t warps, uint32_t peak) {
 
 int omega_gpu_fp8_kernel_fits(const OmegaFp8GemvSpec *spec, uint32_t *declared) {
     uint32_t peak = 0;
-    if (!spec || stats_for(variant_now(), spec, NULL, &peak) != 0) { omega_gpu_session_set_error("fp8 codegen refused the shape"); return OMEGA_GPU_FP8_CODEGEN_FAIL; }
+    if (!spec || stats_for(variant_now(), 1, spec, NULL, &peak) != 0) { omega_gpu_session_set_error("fp8 codegen refused the shape"); return OMEGA_GPU_FP8_CODEGEN_FAIL; }
     if (declared) *declared = gpr_declared(peak);
     return register_file_fits(spec->warps, peak) ? OMEGA_GPU_FP8_OK : OMEGA_GPU_FP8_TOO_LARGE;
 }
 
-static int kernel_for(const OmegaFp8GemvSpec *spec, Slot **out, bool *hit) {
+static int kernel_for(const OmegaFp8GemvSpec *spec, int ragged, Slot **out, bool *hit) {
     const uint32_t variant = (uint32_t)variant_now();
     int fresh = omega_native_cache_refresh(&g.native, CACHE_SLOTS);
     if (fresh < 0) return OMEGA_GPU_FP8_CODEGEN_FAIL;
     if (fresh) memset(g.cache, 0, sizeof g.cache);
     for (unsigned i = 0; i < CACHE_SLOTS; i++) {
         Slot *s = &g.cache[i];
-        if (s->valid && !s->exact && s->variant == variant && memcmp(&s->spec, spec, sizeof *spec) == 0) { *out = s; *hit = true; return OMEGA_GPU_FP8_OK; }
+        if (s->valid && !s->exact && s->variant == variant && s->ragged == (uint32_t)ragged && memcmp(&s->spec, spec, sizeof *spec) == 0) { *out = s; *hit = true; return OMEGA_GPU_FP8_OK; }
     }
     if (g.sealed) {
         char e[160];
@@ -236,12 +243,12 @@ static int kernel_for(const OmegaFp8GemvSpec *spec, Slot **out, bool *hit) {
     }
     BlackwellIRProgram *prog = omega_gpu_host_calloc(1, sizeof *prog);
     if (!prog) { omega_gpu_session_set_error("fp8 codegen: host memory"); return OMEGA_GPU_FP8_CODEGEN_FAIL; }
-    int cg = prog_for((int)variant, spec, prog);
+    int cg = prog_for((int)variant, ragged, spec, prog);
     size_t need = cg == 0 ? omega_bw_program_code_bytes(prog) : 0;
     if (cg != 0 || need == 0) { omega_gpu_host_free(prog); omega_gpu_session_set_error("fp8 codegen refused the shape"); return OMEGA_GPU_FP8_CODEGEN_FAIL; }
     if (!register_file_fits(spec->warps, prog->regalloc.peak_gpr_usage)) { omega_gpu_host_free(prog); return OMEGA_GPU_FP8_TOO_LARGE; }
-    struct { OmegaFp8GemvSpec spec; uint32_t variant; } identity;
-    memset(&identity, 0, sizeof identity); identity.spec = *spec; identity.variant = variant;
+    struct { OmegaFp8GemvSpec spec; uint32_t variant, ragged; } identity;
+    memset(&identity, 0, sizeof identity); identity.spec = *spec; identity.variant = variant; identity.ragged = (uint32_t)ragged;
     uint8_t key[32]; uint64_t request[16];
     int index = omega_native_shape_key(&identity, sizeof identity, key) == 0 ?
         omega_native_cache_reserve(&g.native, key, omega_gpu_code_alloc_bytes(need), request) : -1;
@@ -264,7 +271,7 @@ static int kernel_for(const OmegaFp8GemvSpec *spec, Slot **out, bool *hit) {
     }
     if (s->valid) omega_gpu_session_free(&s->code);
     memset(s, 0, sizeof *s);
-    s->valid = true; s->variant = variant; s->spec = *spec; s->kernel = kernel; s->code = code;
+    s->valid = true; s->variant = variant; s->ragged = (uint32_t)ragged; s->spec = *spec; s->kernel = kernel; s->code = code;
     *out = s; *hit = false;
     return OMEGA_GPU_FP8_OK;
 }
@@ -328,6 +335,13 @@ static void spec_for(uint32_t k, uint32_t n, uint32_t groups, OmegaFp8GemvSpec *
 }
 /* Host-only: the spec the automatic choice makes for a call (no chip, no cache; tests check the defaults with it). */
 void omega_gpu_fp8_spec_for(uint32_t k, uint32_t n, uint32_t groups, OmegaFp8GemvSpec *spec) { spec_for(k, n, groups, spec); }
+/* Whether a call of that form runs the ragged-k kernel for spec (a k that is a multiple of 128 but not of 32 * lane_bytes). The device-table
+ * and record forms (device_form != 0) do, where the alternative was a refusal; a host-staged call keeps its general fallback, so its results do
+ * not change. omega_gpu_fp8_set_ragged overrides both. The rule itself is the seeded Omega host-policy unit (op 25, om/apiviews/hostrest.om). */
+int omega_gpu_fp8_ragged_for(const OmegaFp8GemvSpec *spec, int device_form) {
+    const int ok = g.ragged_mode == 2 || (g.ragged_mode == 0 && device_form);
+    return spec && OMEGA_AH(25, spec->k, spec->lane_bytes, ok, (uint64_t)variant_now(), spec->depth) ? 1 : 0;
+}
 
 OmegaGpuNativeCache *omega_gpu_fp8_native_cache(void) { return &g.native; }
 
@@ -393,11 +407,12 @@ int omega_gpu_fp8_record_native(OmegaGpuCmdList *cl, const OmegaGpuFp8Tensor *t,
 
 int omega_gpu_fp8_prepare(uint32_t k) {
     OmegaFp8GemvSpec spec; spec_for(k, 1u << 20, 1, &spec);
+    const int ragged = omega_gpu_fp8_ragged_for(&spec, 1); /* serving prepares the device and record forms */
     omega_gpu_session_lock();
     int rc = OMEGA_GPU_FP8_OK;
     if (!dev_open_locked()) rc = OMEGA_GPU_FP8_CHIP_FAIL;
     else {
-        Slot *s = NULL; bool hit = false; rc = kernel_for(&spec, &s, &hit);
+        Slot *s = NULL; bool hit = false; rc = kernel_for(&spec, ragged, &s, &hit);
         if (rc == OMEGA_GPU_FP8_OK && !s->pinned) {
             OmegaGpuNativeLease lease = omega_native_cache_lease(&g.native, (unsigned)(s - g.cache));
             if (omega_native_lease_op(&lease, 5, 1) != 0) rc = OMEGA_GPU_FP8_TOO_LARGE;
@@ -530,8 +545,8 @@ int omega_gpu_fp8_general_rows(const OmegaGpuFp8Tensor *t, uint32_t expert, cons
 }
 
 /* the GEMV's own refusal of a spec, decided on the host without building the kernel */
-static int spec_refused(const OmegaFp8GemvSpec *spec, uint32_t n) {
-    const uint32_t support = variant_now() == 2 ? omega_fp8_gemv2_shared_bytes(spec) : omega_fp8_gemv_steps(spec);
+static int spec_refused(const OmegaFp8GemvSpec *spec, uint32_t n, int ragged) {
+    const uint32_t support = variant_now() == 2 ? omega_fp8_gemv2_shared_bytes(spec) : ragged ? omega_fp8_gemv_ragged_steps(spec) : omega_fp8_gemv_steps(spec);
     return (int)OMEGA_AH(9, n, spec->rows, support);
 }
 
@@ -568,7 +583,8 @@ static int gemv_core(const OmegaGpuFp8Tensor *t, uint32_t groups, const uint32_t
     if (OMEGA_AH(21, groups, OMEGA_GPU_FP8_MAX_GROUPS)) return host_staged ? general_gemv(t, groups, ids, x32, x16, x_rows, y, info, OMEGA_GPU_FP8_TOO_LARGE, t0) : OMEGA_GPU_FP8_TOO_LARGE;
     const uint32_t n = t->n, k = t->k;
     OmegaFp8GemvSpec spec; spec_for(k, n, groups, &spec);
-    if (spec_refused(&spec, n)) {
+    const int ragged = omega_gpu_fp8_ragged_for(&spec, rec != NULL || dev_tab != 0 || dev_x != 0);
+    if (spec_refused(&spec, n, ragged)) {
         if (host_staged) return general_gemv(t, groups, ids, x32, x16, x_rows, y, info, OMEGA_GPU_FP8_CODEGEN_FAIL, t0);
         omega_gpu_session_set_error("fp8 codegen refused the shape");
         return OMEGA_GPU_FP8_CODEGEN_FAIL;
@@ -595,7 +611,7 @@ static int gemv_core(const OmegaGpuFp8Tensor *t, uint32_t groups, const uint32_t
     }
     Slot *ks = NULL; bool hit = false;
     g_rec = rec != NULL;
-    rc = kernel_for(&spec, &ks, &hit);
+    rc = kernel_for(&spec, ragged, &ks, &hit);
     g_rec = 0;
     if (rc != OMEGA_GPU_FP8_OK) { UNLOCK(); return rc; }
 
@@ -623,7 +639,7 @@ static int gemv_core(const OmegaGpuFp8Tensor *t, uint32_t groups, const uint32_t
     if (info) {
         info->experts = t->experts; info->n = n; info->k = k; info->groups = groups;
         info->lane_bytes = spec.lane_bytes; info->rows_per_warp = spec.rows; info->warps_per_cta = spec.warps; info->depth = spec.depth;
-        info->grid_x = grid_x; info->grid_y = groups; info->steps = omega_fp8_gemv_steps(&spec);
+        info->grid_x = grid_x; info->grid_y = groups; info->steps = ragged ? omega_fp8_gemv_ragged_steps(&spec) : omega_fp8_gemv_steps(&spec);
         info->weight_bytes = (uint64_t)groups * wstride; info->scale_bytes = (uint64_t)groups * sstride;
         info->kernel_cache_hit = hit;
         (void)omega_gpu_fmt(info->target_chip, sizeof info->target_chip, "%s", "NVIDIA DGX Spark (Grace Blackwell GB10)");
@@ -635,7 +651,7 @@ static int gemv_core(const OmegaGpuFp8Tensor *t, uint32_t groups, const uint32_t
             .threads_x = 32u * spec.warps, .threads_y = 1, .grid_x = grid_x, .grid_y = groups,
             .num_elements = (size_t)groups * n,
             .args = args, .n_args = OMEGA_FP8_ARGS_WORDS, .timeout_ms = MARKER_TIMEOUT_MS,
-            .shared_bytes = shared_for(variant, &spec),
+            .shared_bytes = shared_for(variant, ragged, &spec),
         };
         if (L.gpr_count < ks->kernel.gpr_count + 2u) { omega_gpu_session_set_error("declared registers below peak + 2: refusing to launch"); rc = OMEGA_GPU_FP8_CHIP_FAIL; }
         else if (rec) {

@@ -41,3 +41,19 @@ Saved model config only: `$HOME/models/qwen3.6-35b-a3b-fp8-95a723d0/config.json`
 ## Remaining full acceptance
 
 IMPLEMENTED / HOST_EXERCISED is not QUALIFIED, MERGED or DEPLOYED. No GPU/model launch, server/driver/firmware change, deployment or merge occurred. Remaining acceptance is unchanged: reviewed graph consumer integration and trusted-record authority; independent repaired-encoder/machine-code verification; reserved chip numerical and refusal controls; B=1 decode, supported request batching and prefill; paired whole-model quality and latency against cached-scratch incumbent. #18 fusion is separate and #137's previous kernel gain is not counted again. ADR 0042 is Accepted (aien-architecture-mv main, 2026-10-30). Host fixtures do not satisfy physical or whole-model gates.
+
+## Wide units (Qwen3.8-Flash-Next)
+
+The legacy units above stay byte-identical for their callers: the bridge checks fixed view sizes, so a larger shape gets parallel `_wide` units with the same algorithms, larger views and shape values read from the input where the legacy code had a literal. Target shape from `$HOME/models/qwen3.8-flash-next-fp8-7fb48d70/config.json` `text_config`: hidden 2560, 512 routed experts, 10 routed picks plus the shared expert (11 contributions per token), MoE and shared intermediate 640. The wide units also accept the Qwen3.6-35B profile, and `tests/moe/run_wide.sh` checks that they give the legacy units' answers there.
+
+- `moe_plan_wide`: cfg `version 2,tokens<=128,slots<=10,experts<=512,shared_id==experts,work_cap<=1408,segment_cap<=513,map_cap<=1416`. Views: ids `ulong[1280]`, work `ulong[12672]` (1408 records of 9 fields), segments `ulong[2052]` (513 of 4), maps `ulong[2832]` with X at 0 and Y at 1416, meta `ulong[8]` with `meta[4]=2`.
+- `moe_ids32_wide`: router u32 picks `uchar[5120]` to ids `ulong[1280]`.
+- `moe_maps32_wide`: maps to u32 bytes `uchar[11328]`, X at byte 0, Y at byte 1416*4.
+- `moe_segs32_wide`: Seg32 records `uchar[16416]` from a directory of 513 (weight,scale) pairs `ulong[1026]`; the shared expert's index is the plan's `shared_id`.
+- `moe_group_wide`: the 16-word GROUP request; contributions per token come from `directory_slots`. Admitted profiles: `(directory_slots 9, shared_id 256)` and `(11, 512)`; every other pair returns 1 with the output unchanged.
+- `moe_windows_wide`: profiles `(H,EI,contributions)` `(2048,512,9)` and `(2560,640,11)`; window size is 128/contributions tokens (14 or 11).
+- `moe_admission_wide` (`moe_group_wide` + `moe_admit_wide`): the `moe_admit` contract with the wide GROUP check, refusal `80+GROUP code`.
+
+Tests: `make test-moe-wide` (carried host row; `tests/moe/run_wide.sh`, which prints `MOE-WIDE HOST PASS` and `MOE-WIDE-ADMIT HOST PASS`) and `make test-moe-wide-mutants` (`tests/moe/wide_mutants.py`, one-line source mutants of every wide unit and the verifier, each killed by a named assertion). Without `OMEGA_OMC` and `OMEGA_BRIDGE`, `run_wide.sh` prints NOT_RUN and exits 3. Every refusal case in `tests/moe/caller_wide.c` has a passing twin from the same run.
+
+Scope: host descriptors and plans only. The device GROUP kernel (`OMEGA_DEC_GROUP`, `om/codegen/cg_dec.om`) takes 1..16 slots per head and sorts u32 expert ids, so it serves 11 slots and 512 experts without a change: `tests/codegen_dec_group_sim_test.c` (`make test-codegen-dec-group-sim`) runs it at 9 and 11 slots on the host warp simulator against a host reference. The FP8 GEMV for the Flash-Next expert matrices (k = 640 down_proj) is the ragged-K kernel (`omega_blackwell_codegen_fp8_gemv_ragged_prog`). Chip status: NOT_RUN. Receipts: `evidence/FLASH-NEXT-MOE-SHAPES-20261118/wide-units/` (wide units), `evidence/FLASH-NEXT-MOE-SHAPES-20261118/` (the rest).

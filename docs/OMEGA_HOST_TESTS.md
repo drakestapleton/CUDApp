@@ -246,6 +246,9 @@ make test-sm121dis-opmove       # pinned omc and nvdisasm; BlackwellIR ops 64..7
 make test-portable-receipts     # pinned omc
 make test-model-capacity        # pinned omc
 make test-prof                  # pinned omc; profiler host and simulator tiers, chip stays NOT_RUN
+make test-expert-coder          # pinned omc; ERC1 expert-weight coder on generated matrices, every negative control (not in make test)
+make test-expert-coder-mutants  # pinned omc; each ERC1 check broken once, the suite must fail each time (not in make test)
+make test-expert-coder-real     # pinned omc and the Qwen3.8-Flash-Next checkpoint; real expert matrices (not in make test)
 make hello-gpu                  # GB10, opens the NVIDIA device nodes
 ./build/gpu_<name>_test --out receipt.json
 ```

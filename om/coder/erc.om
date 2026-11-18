@@ -46,7 +46,7 @@ note CF slots: 0 rows, 1 cols, 2 stream base, 3 offset table base, 4 matrix crc 
 note 5 image length, 6 write position (encoder), 7 raw offset, 8 raw bytes, 9 raw path length,
 note 10 output path length, 11 raw descriptor, 12 row CRC-16 table base
 
-text ERRN "OK      TRUNC   MAGIC   VERSION FIELD   LENGTH  HDRCRC  FREQ    OFFSET  STATE   EXHAUST LEFTOVERFINAL   MATCRC  ROWCRC  "
+text ERRN "OK      TRUNC   MAGIC   VERSION FIELD   LENGTH  HDRCRC  FREQ    OFFSET  STATE   EXHAUST LEFTOVERFINAL   MATCRC  ROWCRC  ALLOC   "
 text TREF "erc: refused "
 text TROW " row "
 text TIOE "erc: io error "
@@ -338,8 +338,8 @@ put SC add p 3 uchar and shr x 24 255
 ret p
 end
 
-note Append SC[p .. 2 * cols + 8) to IMG at CF[6].
-fn append p ulong to void
+note Append SC[p .. 2 * cols + 8) to IMG at CF[6]. 0, or the negative errno when IMG cannot grow.
+fn append p ulong to long
 n = sub add mul 2 get CF 1 8 p
 w = get CF 6
 l = len IMG
@@ -349,11 +349,15 @@ if lt t mul 2 l
 t = mul 2 l
 end
 r = enlarge IMG t
+if lt r 0
+ret r
+end
 end
 for j ulong n
 put IMG add w j get SC add p j
 end
 put CF 6 add w n
+ret 0
 end
 
 note Count the kk bytes in CHK and fold them into the running CRC state x.
@@ -556,15 +560,31 @@ put CF 2 sb
 put CF 6 sb
 put CF 12 add 548 mul 4 rows
 r = enlarge IMG sb
+if lt r 0
+pio r
+ret 4
+end
 r = enlarge RB cols
+if lt r 0
+pio r
+ret 4
+end
 r = enlarge SC add mul 2 cols 16
+if lt r 0
+pio r
+ret 4
+end
 for rr ulong rows bound 4294967296
 if ne rdrow fd cols 0
 pio -5
 ret 4
 end
 s0 = get CF 6
-append erow
+r = append erow
+if lt r 0
+pio r
+ret 4
+end
 s1 = get CF 6
 w = sub s1 sb
 if gt w 4294967295
@@ -658,6 +678,9 @@ if lt sz 0
 ret sz
 end
 r = enlarge IMG ulong sz
+if lt r 0
+ret r
+end
 if ne rdat fd 0 ulong sz 0
 ret -5
 end
@@ -680,6 +703,9 @@ ret sz
 end
 n = ulong sz
 r = enlarge IMG n
+if lt r 0
+ret r
+end
 put CF 5 n
 put CF 13 ulong fd
 m = n
@@ -875,6 +901,9 @@ if ne e 0
 ret e
 end
 r = enlarge RB get CF 1
+if lt r 0
+ret 15
+end
 ret 0
 end
 

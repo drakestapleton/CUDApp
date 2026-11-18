@@ -499,6 +499,11 @@ and all-ones are checked independently for every accepted structural tuple,
 not the entire uint32 Cartesian product. Boundary and bit-basis invalid
 inputs must retain the C rejection code. A corrupted record must be caught.
 
+The differential covers the plain entry points only (the domain the frozen C guards accept). The ragged-K entry points
+(`omega_blackwell_codegen_fp8_gemv_ragged_prog`, any k that is a multiple of 128 and not of `32 * lane_bytes`) have no C oracle:
+they are checked by the simulator, the double-precision oracle and their own source mutants (see the Flash-Next section below),
+and by a direct comparison of base and head output on every spec the plain entry points accept.
+
 `python3 om/codegen/moe_mutants.py` (with `OMEGA_OMC` and `OMEGA_BRIDGE` set)
 requires each altered Omega source to compile and then fail the ordinary
 differential. `tests/codegen_moe_sim_test.c` uses `bw_warp_sim_k.h` against an

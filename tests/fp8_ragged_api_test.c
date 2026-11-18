@@ -50,7 +50,7 @@ int main(void) {
     CHECK(!omega_gpu_fp8_ragged_for(&dd, 1), "a spec with a deep kernel is never ragged");
 
     /* 2. op 25 differential and truth table */
-    static const uint64_t ks[] = { 0, 1, 127, 128, 129, 255, 256, 257, 384, 512, 640, 768, 896, 1024, 1152, 2048, 2560, 2688, 4096, 17408, 32768, UINT32_MAX };
+    static const uint64_t ks[] = { 0, 1, 64, 127, 128, 129, 192, 255, 256, 257, 320, 384, 512, 640, 768, 896, 1024, 1152, 2048, 2560, 2688, 4096, 17408, 32768, UINT32_MAX };
     static const uint64_t lbs[] = { 0, 4, 8, 16, 32 };
     unsigned points = 0, yes = 0;
     for (unsigned i = 0; i < sizeof ks / sizeof ks[0]; i++)

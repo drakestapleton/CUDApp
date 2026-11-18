@@ -1,0 +1,3 @@
+text {"coded": 99278799304, "matrices": 73728, "raw": 120795955200, "rows": 94371840, "unchanged_after_flip": 103}
+mtp {"coded": 2085725291, "matrices": 1536, "raw": 2516582400, "rows": 1966080, "unchanged_after_flip": 1}
+PASS inventory, shapes, and clean round trips for both populations

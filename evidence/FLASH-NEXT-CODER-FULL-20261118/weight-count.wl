@@ -1,0 +1,1 @@
+raw=120795955200; coded=99278799304; rows=94371840; count=73728; other=Total[{1281249280,4173020928,14745600,597934080,65679640,1234716672,1271398400,1271398400}]; ec=coded+40 count+2 rows; {other,ec,N[{raw,coded,raw-coded,other+coded,ec+other}/2^30,10],N[100 coded/raw,10]}

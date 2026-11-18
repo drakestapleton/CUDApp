@@ -13,5 +13,5 @@ BIN=${FLASH_EXPERT_BIN:-$ROOT/build/flash_expert_real_test}
 OUT=${FLASH_EXPERT_OUT:-$(mktemp -d)}
 [ -f "$MODEL/config.json" ] || { echo "NOT_RUN: no checkpoint at $MODEL"; exit 3; }
 [ -x "$BIN" ] || { echo "NOT_RUN: build build/flash_expert_real_test first"; exit 3; }
-python3 "$ROOT/tests/flash_expert/reference.py" "$MODEL" "$OUT" "$LAYER" "$EXPERT" || { echo "NOT_RUN: reference extraction failed (shard missing or still downloading)"; exit 3; }
+python3 "$ROOT/tests/flash_expert/reference.py" "$MODEL" "$OUT" "$LAYER" "$EXPERT"
 "$BIN" "$OUT"

@@ -45,7 +45,8 @@ for shard in sorted(model.glob("model-*.safetensors")):
                 found[short] = (shard.name, full, meta["dtype"], meta["shape"], base + lo, hi - lo, data)
 missing = [k for k in want if k not in found]
 if missing:
-    sys.exit(f"NOT_RUN: tensors not in a complete shard: {missing}")
+    print(f"NOT_RUN: tensors not in a complete shard: {missing}", file=sys.stderr)
+    sys.exit(3)
 
 expect = {"gate_proj.weight": ("F8_E4M3", [640, 2560]), "up_proj.weight": ("F8_E4M3", [640, 2560]), "down_proj.weight": ("F8_E4M3", [2560, 640]),
           "gate_proj.weight_scale_inv": ("BF16", [5, 20]), "up_proj.weight_scale_inv": ("BF16", [5, 20]), "down_proj.weight_scale_inv": ("BF16", [20, 5])}
@@ -96,6 +97,24 @@ u, um = gemv(weights("up_proj.weight", 640, 2560), scales("up_proj.weight_scale_
 a32 = (g / (1.0 + np.exp(-g)) * u).astype(np.float32)
 d, dm = gemv(weights("down_proj.weight", 2560, 640), scales("down_proj.weight_scale_inv", 20, 5), a32.astype(np.float64))
 assert not np.isnan(g).any() and not np.isnan(u).any() and not np.isnan(d).any(), "NaN code in the bytes read"
+# Pick two detectable changes at the same weight in the final 128-column block.
+# Prefer the original measured location. Other experts have different weights and activations.
+raw = np.frombuffer(found["down_proj.weight"][6], dtype=np.uint8).reshape(2560, 640)[:128, 512:]
+gain = scales("down_proj.weight_scale_inv", 20, 5)[0, 4] * a32[512:].astype(np.float64) / dm[:128, None]
+small = np.abs((lut[raw ^ 8] - lut[raw]) * gain)
+large = np.abs((lut[0x7e] - lut[raw]) * gain)
+eligible = (small > 1.1e-6) & (small < 2.99e-5) & (large > 3.1e-5)
+if eligible[100, 88]:
+    row, col = 100, 600
+else:
+    matches = np.argwhere(eligible)
+    if not len(matches):
+        raise ValueError("no tail weight meets both sensitivity controls")
+    row, offset = matches[0]
+    col = 512 + offset
+(out / "control.u32").write_bytes(struct.pack("<II", row, col))
+lines.append(f"tail control row={row} col={col}")
+
 (out / "x.f32").write_bytes(x32.tobytes())
 (out / "gu_ref.f64").write_bytes(np.concatenate([g, u]).astype("<f8").tobytes())
 (out / "gu_mag.f64").write_bytes(np.concatenate([gm, um]).astype("<f8").tobytes())

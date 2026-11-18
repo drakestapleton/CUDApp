@@ -1,0 +1,128 @@
+bash tests/coder/real.sh "/home/drakestapleton/work/lanes/flash-next/omc-pin/omc" "/tmp/erc/ev2/real" "/home/drakestapleton/models/qwen3.8-flash-next-fp8-7fb48d70"
+erc sha256 6f29f501a771ab8c4f0c35b26d5b02eb047c908585336334115b529e3b0e14d0
+rowrans.c sha256 777d3612db721f0dae1dcbf00558d038511f34ef80948661132e60201662ba80
+complete shards read: 131; expert weight tensors listed: 73728
+layers with all three kinds for experts {7 311}:  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47
+chosen layers: 0 9 18 28 37 47 
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 666685adb84883f1ba54aa2007d7c311d450a6e3078698559af8fb27b8316ba2)
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1365059 vs 1363739)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 77f4b132b6a784ef85b5b5a20739a18e489321f96c4bd37eea421e4bb5bc2a44)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1356477 vs 1355157)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 f911ad4616fe9a4d792df32cc72a75a162c1d02c2c30321b09ce75bcee6bc7df)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1379151 vs 1373991)
+PASS model.language_model.layers.0.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 2711b7c839e381c9c56bd4a8b4ff1f57e2a7d54fe64b61967891189d2b443358)
+PASS model.language_model.layers.0.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1344237 vs 1342917)
+PASS model.language_model.layers.0.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 62a5fab536a2eeaf207f112fc9deb7a6e339401f906ba7bd57381a52b88e1108)
+PASS model.language_model.layers.0.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1343101 vs 1341781)
+PASS model.language_model.layers.0.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 c4225e0979208cf23fe45da448bb5c109b4a116e796f8a4ea28c64b050a19700)
+PASS model.language_model.layers.0.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1355285 vs 1350125)
+PASS model.language_model.layers.9.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 0dc080797c7de45ebafdb89ccb404ccb9df97d1596d8e3e7401ab4dbc7af1e0a)
+PASS model.language_model.layers.9.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1339245 vs 1337925)
+PASS model.language_model.layers.9.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 664250066af63d8e7547f6771f196e1e674c67edc598db49aff1abe1c2b7746f)
+PASS model.language_model.layers.9.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1339184 vs 1337864)
+PASS model.language_model.layers.9.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 85171dcc03c9906427157cb4ed6d0deeafa1975536b781e05f725435575794e2)
+PASS model.language_model.layers.9.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1355805 vs 1350645)
+PASS model.language_model.layers.9.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 55817e4b160fea2fa129a98253a97001954cc3a7ffcf74efcdc624d43f105663)
+PASS model.language_model.layers.9.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1339694 vs 1338374)
+PASS model.language_model.layers.9.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 83bc5e27a54fd278a872a2fd5e0656a574d3006f563e39a32c97478abbaa4025)
+PASS model.language_model.layers.9.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1339906 vs 1338586)
+PASS model.language_model.layers.9.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 226debe53f8a002134fa6acf9a66912e68cc57e3fe85a9a0c2096f30a21eb101)
+PASS model.language_model.layers.9.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1355767 vs 1350607)
+PASS model.language_model.layers.18.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 44acc824632398b963b01d488fc8f41765fcb341f3e7d1800baca08a7b1d2984)
+PASS model.language_model.layers.18.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1356664 vs 1355344)
+PASS model.language_model.layers.18.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 9263751bfc00365ea9711295b73d381b0fceed87346b0fce5ef12ec95bb7f25c)
+PASS model.language_model.layers.18.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1356155 vs 1354835)
+PASS model.language_model.layers.18.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 837b3cdd8e9cb8728b8077a6dcf4766220d768e2799a2e880c2569e709fe0985)
+PASS model.language_model.layers.18.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1366970 vs 1361810)
+PASS model.language_model.layers.18.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 b9faae83fba1db9b8e947e77f61d26a724f545e6d2f52df062d00af498b737b3)
+PASS model.language_model.layers.18.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1337551 vs 1336231)
+PASS model.language_model.layers.18.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 37e155cbbe8d6904bea7d9b1f7373f0ae6b0a7f126a6b0989d8e7e3a774811c3)
+PASS model.language_model.layers.18.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1336315 vs 1334995)
+PASS model.language_model.layers.18.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 b74834c0bda750dfb572124344ad40bf065f8e75009a52274a24312745a1eded)
+PASS model.language_model.layers.18.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1355516 vs 1350356)
+PASS model.language_model.layers.28.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 3f12acefd262a42d069d24602b1d6047f5f1db25f2cd2505ae9989af6fea5345)
+PASS model.language_model.layers.28.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1346075 vs 1344755)
+PASS model.language_model.layers.28.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 e94dd93f12863363022d570a57c525564e89aa8956006476706c5ab820b52ed9)
+PASS model.language_model.layers.28.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1342959 vs 1341639)
+PASS model.language_model.layers.28.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 46c90de18e44a01217f0b981bf291798a9cecb02ef9254a73294a96f677a3c45)
+PASS model.language_model.layers.28.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1361888 vs 1356728)
+PASS model.language_model.layers.28.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 91eb7e84e58f788ab160a02c80cc65a1362750dc926c40928cc9b1d4a56a95ac)
+PASS model.language_model.layers.28.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1336118 vs 1334798)
+PASS model.language_model.layers.28.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 5938b9600a48a3936f5bf5a4a0db9fde6ea83a52bd8c967b28c27ebb31edbbd6)
+PASS model.language_model.layers.28.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1334901 vs 1333581)
+PASS model.language_model.layers.28.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 d93411e4a397bf2cbe129ff42fc950b3f838e41ddafafb9c7cb3310cb0c7a1f9)
+PASS model.language_model.layers.28.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1353323 vs 1348163)
+PASS model.language_model.layers.37.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 f06722a8adf0fce8944e4126dee3e16d41db19b67bedc1dafde97c6a59b21c5c)
+PASS model.language_model.layers.37.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1364599 vs 1363279)
+PASS model.language_model.layers.37.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 465410b2aeb57c32c995ccd304561121bf8f901f2e8173801c96133864219bf1)
+PASS model.language_model.layers.37.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1361261 vs 1359941)
+PASS model.language_model.layers.37.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 6659af69eec6d4df99490e67ff98a3ae226a2ec90197ea24f3aee5b9094a3203)
+PASS model.language_model.layers.37.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1374457 vs 1369297)
+PASS model.language_model.layers.37.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 c40e909c2a7e55871741ca1d3909e795933ecdac4063522f73ecb6e6eca58be7)
+PASS model.language_model.layers.37.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1354816 vs 1353496)
+PASS model.language_model.layers.37.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 eac00c85640f1c014076472aeb0893db3b328825656dcd2fd64ccce59159663f)
+PASS model.language_model.layers.37.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1349591 vs 1348271)
+PASS model.language_model.layers.37.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 f8a8c54ffb6645b53d63b283bbd3091449065435a28abb66f7d8cde53a75b057)
+PASS model.language_model.layers.37.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1370675 vs 1365515)
+PASS model.language_model.layers.47.mlp.experts.7.gate_proj.weight: 640x2560 decode is byte-identical (sha256 d800402905e179273829f427fa5c17b485806e7b617ce1b1cf5f41bbb73eb57a)
+PASS model.language_model.layers.47.mlp.experts.7.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1373890 vs 1372570)
+PASS model.language_model.layers.47.mlp.experts.7.up_proj.weight: 640x2560 decode is byte-identical (sha256 2637afc0611f0d0c31a093d9f7bf7dce097d1b0a5c75d4ab7ba25d44d2144565)
+PASS model.language_model.layers.47.mlp.experts.7.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1350663 vs 1349343)
+PASS model.language_model.layers.47.mlp.experts.7.down_proj.weight: 2560x640 decode is byte-identical (sha256 420a610676cf9e6aa061468655505e6717285af1292cbed27788bdc68b94f1d4)
+PASS model.language_model.layers.47.mlp.experts.7.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1368022 vs 1362862)
+PASS model.language_model.layers.47.mlp.experts.311.gate_proj.weight: 640x2560 decode is byte-identical (sha256 25be3921e5719d93629f65b13da788db8f6731298c699c3680111d3e9a0dfac1)
+PASS model.language_model.layers.47.mlp.experts.311.gate_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1369450 vs 1368130)
+PASS model.language_model.layers.47.mlp.experts.311.up_proj.weight: 640x2560 decode is byte-identical (sha256 c9de8c47696d2656fac0d267a18662f2482cfca2095d39c563e59f36f58ed0aa)
+PASS model.language_model.layers.47.mlp.experts.311.up_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1350136 vs 1348816)
+PASS model.language_model.layers.47.mlp.experts.311.down_proj.weight: 2560x640 decode is byte-identical (sha256 bff9c412c4f306aa75e1ddb4d5975d586e2012344f1b68547437b7903c3f6d2f)
+PASS model.language_model.layers.47.mlp.experts.311.down_proj.weight: ERC1 bytes = prototype bytes + 40 + 2 * rows (the streams and table are the same size; 1361289 vs 1356129)
+PASS at least 30 matrices (36)
+PASS at least 4 layers (6)
+PASS all three kinds (down gate up )
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: all 640 rows decoded one process each in shuffled order equal the raw matrix
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: all 2560 rows decoded one process each in shuffled order equal the raw matrix
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: stream bit flip (exit 3, erc: refused ROWCRC row 320)
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: frequency table bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: row offset bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.gate_proj.weight: truncated by 100 bytes (exit 3, erc: refused LENGTH)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: stream bit flip (exit 3, erc: refused ROWCRC row 320)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: frequency table bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: row offset bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.up_proj.weight: truncated by 100 bytes (exit 3, erc: refused LENGTH)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: stream bit flip (exit 3, erc: refused ROWCRC row 1280)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: frequency table bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: row offset bit flip (exit 3, erc: refused HDRCRC)
+PASS model.language_model.layers.0.mlp.experts.7.down_proj.weight: truncated by 100 bytes (exit 3, erc: refused LENGTH)
+flipscan real gate rows (8 x 2560): flips=136648 rans_only_undetected=202 rans_only_undetected_wrong_output=202 checked_undetected=0 checked_undetected_wrong_output=0 code_14=136648 first_undetected_row=0 byte_in_stream=22 bit=0
+flipscan real down rows (32 x 640): flips=135368 rans_only_undetected=197 rans_only_undetected_wrong_output=197 checked_undetected=0 checked_undetected_wrong_output=0 code_14=135368 first_undetected_row=0 byte_in_stream=253 bit=0
+PASS flipscan real rows: checked_undetected=0
+PASS flipscan real rows: checked_undetected=0
+matrices 36
+raw_bytes 58982400
+erc_coded_bytes 48746195
+c_prototype_coded_bytes 48652595
+erc_minus_c_bytes 93600
+chosen_layers 0 9 18 28 37 47 
+experts 7 311
+aien-calc eval 48746195/58982400
+expr    (/ 48746195 58982400)
+value   9749239/11796480
+decimal 0.82645323011610243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:44ef412e0dd7b3d9f1456a37231062910bacfa6e98c6b709e09d8a512fea86ca
+aien-calc eval 48652595/58982400
+expr    (/ 48652595 58982400)
+value   9730519/11796480
+decimal 0.82486631605360243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:c98a56b33f9aea0ee72ae1aecab6486542122d916df51c49d2a2a2b6612bf266
+aien-calc eval (48746195-48652595)/48652595*100
+expr    (* (/ (- 48746195 48652595) 48652595) 100)
+value   1872000/9730519
+decimal 0.19238439388484827993 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:313db45e0e7c5e4506c65bca019538721730f41911f492d12b3dc4f6c6009a37
+ERC1 REAL PASS 91 checks

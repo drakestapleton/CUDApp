@@ -1,0 +1,28 @@
+matrices 36
+raw_bytes 58982400
+erc_coded_bytes 48746195
+c_prototype_coded_bytes 48652595
+erc_minus_c_bytes 93600
+chosen_layers 0 9 18 28 37 47 
+experts 7 311
+aien-calc eval 48746195/58982400
+expr    (/ 48746195 58982400)
+value   9749239/11796480
+decimal 0.82645323011610243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:44ef412e0dd7b3d9f1456a37231062910bacfa6e98c6b709e09d8a512fea86ca
+aien-calc eval 48652595/58982400
+expr    (/ 48652595 58982400)
+value   9730519/11796480
+decimal 0.82486631605360243056 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:c98a56b33f9aea0ee72ae1aecab6486542122d916df51c49d2a2a2b6612bf266
+aien-calc eval (48746195-48652595)/48652595*100
+expr    (* (/ (- 48746195 48652595) 48652595) 100)
+value   1872000/9730519
+decimal 0.19238439388484827993 (rounded to 20 significant digits)
+engine  aien-calc/1 grammar/1
+build   0.1.0+96dbb47f22a4 (not part of the receipt)
+receipt calc:313db45e0e7c5e4506c65bca019538721730f41911f492d12b3dc4f6c6009a37

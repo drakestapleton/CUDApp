@@ -18,6 +18,7 @@
 #include "omega_blackwell_codegen_moe.h"
 #include "omega_blackwell_codegen_moe2.h"
 #include "omega_gpu_fp8_api.h"
+#include "omega_sm121_disasm.h"
 
 static int g_checks, g_failed;
 #define CHECK(cond, ...) do { g_checks++; if (!(cond)) { g_failed++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -42,6 +43,68 @@ static int point(const OmegaFp8GemvSpec *sp, uint32_t experts, uint32_t n, uint3
 
 static int same_program(const BlackwellIRProgram *a, const BlackwellIRProgram *b) {
     return a->count == b->count && !memcmp(a->insns, b->insns, a->count * sizeof a->insns[0]) && !memcmp(&a->regalloc, &b->regalloc, sizeof a->regalloc);
+}
+
+/* Independent stall-distance walk (the same rule as tests/gpu_fp8_api_test.c fp8_stall_violations, restated here): every fixed-latency write must be
+ * OMEGA_FP8_FIXED_LAT cycles behind each user and each control instruction or branch target. Not scoreboard timing, but the rule the repo keeps. */
+static int chk_fixed(BlackwellIROpcode op) {
+    return op == BW_IR_IMAD || op == BW_IR_IMAD_WIDE || op == BW_IR_SHF_R || op == BW_IR_LOP3_AND || op == BW_IR_LOP3_XOR ||
+           op == BW_IR_MOV_IMM || op == BW_IR_MOV_RZ || op == BW_IR_FFMA || op == BW_IR_FADD;
+}
+static int chk_overlap(const BlackwellIRProgram *p, int a, int b) {
+    if (a < 0 || b < 0) return 0;
+    const int pa = p->regalloc.vreg_to_phys[a], pb = p->regalloc.vreg_to_phys[b];
+    if (pa < 0 || pb < 0) return 0;
+    const int na = (int)(p->regalloc.intervals[a].bundle_size ? p->regalloc.intervals[a].bundle_size : 1u);
+    const int nb = (int)(p->regalloc.intervals[b].bundle_size ? p->regalloc.intervals[b].bundle_size : 1u);
+    return pa < pb + nb && pb < pa + na;
+}
+static long stall_violations(const BlackwellIRProgram *p) {
+    static uint8_t tgt[BW_MAX_IR_INSNS + 1];
+    memset(tgt, 0, sizeof tgt);
+    long bad = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const BlackwellIRInsn *in = &p->insns[i];
+        if (in->op == BW_IR_BRA || in->op == BW_IR_BSSY) { long t = (long)i + (long)(int32_t)in->imm; if (t >= 0 && t <= (long)p->count) tgt[t] = 1; }
+    }
+    for (size_t i = 0; i < p->count; i++) {
+        const BlackwellIRInsn *in = &p->insns[i];
+        if (!chk_fixed(in->op) || in->dst_vreg < 0) continue;
+        uint32_t dist = 0;
+        for (size_t j = i + 1; j < p->count; j++) {
+            dist += (p->insns[j - 1].control >> 9) & 0xfu;
+            if (dist >= OMEGA_FP8_FIXED_LAT) break;
+            const BlackwellIRInsn *u = &p->insns[j];
+            const BlackwellIROpcode o = u->op;
+            if (o == BW_IR_BRA || o == BW_IR_EXIT || o == BW_IR_BSSY || o == BW_IR_BSYNC || o == BW_IR_BAR_SYNC || tgt[j]) { bad++; break; }
+            if (chk_overlap(p, in->dst_vreg, u->dst_vreg) || chk_overlap(p, in->dst_vreg, u->src1_vreg) ||
+                chk_overlap(p, in->dst_vreg, u->src2_vreg) || chk_overlap(p, in->dst_vreg, u->src3_vreg)) { bad++; break; }
+        }
+    }
+    return bad;
+}
+/* Encode the ragged program and list it with the repository's own sm121 disassembler (an independent decoder of the encoder's words):
+ * every line must decode, and the BSSY / BSYNC / BRA counts must match the structure the builder claims. Returns -1 on a failure. */
+static int listing_counts(const OmegaFp8GemvSpec *spec, unsigned *lines, unsigned *undecodable, unsigned *bssy, unsigned *bsync) {
+    static BlackwellIRProgram prog;
+    if (omega_blackwell_codegen_fp8_gemv_ragged_prog(spec, &prog) != 0) return -1;
+    const size_t need = omega_bw_program_code_bytes(&prog);
+    uint8_t *buf = malloc(need);
+    OmegaBlackwellKernel k; memset(&k, 0, sizeof k);
+    if (!buf || omega_blackwell_kernel_encode_into(&prog, buf, need, &k) != 0) { free(buf); return -1; }
+    FILE *f = tmpfile();
+    if (!f || omega_sm121_listing(k.code, k.code_size, f) != 0) { if (f) fclose(f); free(buf); return -1; }
+    fflush(f); fseek(f, 0, SEEK_SET);
+    char line[512]; *lines = *undecodable = *bssy = *bsync = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strstr(line, "/*") || !strstr(line, "*/")) continue;
+        (*lines)++;
+        if (strstr(line, "?") || strstr(line, "error")) (*undecodable)++;
+        if (strstr(line, "BSSY")) (*bssy)++;
+        if (strstr(line, "BSYNC")) (*bsync)++;
+    }
+    fclose(f); free(buf);
+    return 0;
 }
 
 int main(void) {
@@ -180,6 +243,41 @@ int main(void) {
                         agree++;
                     }
         printf("ragged-capable entry equals the plain entry on %u exact-multiple specs\n", agree);
+    }
+
+    /* 5. Stall distances and the independent decoder, on the ragged kernels the Flash-Next shapes use and the shapes around them */
+    {
+        long viol = 0; unsigned built = 0;
+        for (unsigned lb = 8; lb <= 16; lb *= 2)
+            for (unsigned rows = 1; rows <= 8; rows *= 2)
+                for (unsigned sched = 0; sched < 2; sched++)
+                    for (unsigned coal = 0; coal < 2; coal++)
+                        for (unsigned k = 128; k <= 2688; k += 128) {
+                            if (k % (32 * lb) == 0 || (coal && rows * 4 > 32)) continue;
+                            OmegaFp8GemvSpec e = { .k = k, .lane_bytes = lb, .rows = rows, .warps = 4, .sched = sched, .coal = coal };
+                            static BlackwellIRProgram pr;
+                            const int rc = omega_blackwell_codegen_fp8_gemv_ragged_prog(&e, &pr);
+                            CHECK(rc == 0 && pr.count <= BW_MAX_IR_INSNS, "k=%u lb%u rows%u sched%u coal%u builds", k, lb, rows, sched, coal);
+                            if (rc != 0) continue;
+                            const long v = stall_violations(&pr);
+                            viol += v; built++;
+                            CHECK(v == 0, "ragged k=%u lb%u rows%u sched%u coal%u: %ld stall-distance violations", k, lb, rows, sched, coal, v);
+                        }
+        printf("ragged stall distances: %u kernels, %ld violations\n", built, viol);
+        /* the checker says no on a shortened stall (a control: the walk is not vacuous) */
+        static BlackwellIRProgram pc;
+        OmegaFp8GemvSpec cs = { .k = 640, .lane_bytes = 8, .rows = 1, .warps = 8, .sched = 1 };
+        CHECK(omega_blackwell_codegen_fp8_gemv_ragged_prog(&cs, &pc) == 0 && stall_violations(&pc) == 0, "twin: sched 1 ragged k=640 has no violation");
+        size_t at = pc.count;
+        for (size_t i = 0; i < pc.count; i++) if (chk_fixed(pc.insns[i].op) && ((pc.insns[i].control >> 9) & 0xfu) > 1u) { at = i; break; }
+        if (at < pc.count) pc.insns[at].control = (pc.insns[at].control & ~(0xfu << 9)) | (1u << 9);
+        CHECK(at < pc.count && stall_violations(&pc) > 0, "the stall walk catches one shortened stall");
+        /* decoder: the ragged kernel has the tail region (one BSSY / BSYNC pair) besides the lane-0 store region; an exact multiple has one pair */
+        unsigned lines, bad, bssy, bsync;
+        OmegaFp8GemvSpec r1 = { .k = 640, .lane_bytes = 8, .rows = 1, .warps = 8 }, r0 = { .k = 512, .lane_bytes = 8, .rows = 1, .warps = 8 };
+        CHECK(listing_counts(&r1, &lines, &bad, &bssy, &bsync) == 0 && bad == 0 && bssy == 2 && bsync == 2, "ragged k=640 listing: %u lines, %u undecodable, BSSY %u BSYNC %u (want 2 / 2)", lines, bad, bssy, bsync);
+        printf("ragged k=640 decoded by the sm121 disassembler: %u lines, %u undecodable, BSSY %u, BSYNC %u\n", lines, bad, bssy, bsync);
+        CHECK(listing_counts(&r0, &lines, &bad, &bssy, &bsync) == 0 && bad == 0 && bssy == 1 && bsync == 1, "exact-multiple k=512 listing: %u lines, %u undecodable, BSSY %u BSYNC %u (want 1 / 1)", lines, bad, bssy, bsync);
     }
 
     printf("%s: %d checks, %d failed\n", g_failed ? "CODEGEN MOE RAGGED FAIL" : "CODEGEN MOE RAGGED PASS", g_checks, g_failed);

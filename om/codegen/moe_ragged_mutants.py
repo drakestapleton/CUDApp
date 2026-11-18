@@ -38,10 +38,10 @@ MUTANTS = (
     ("not-a-multiple-of-128-allowed", SIM, "if ne rem k ulong 128 ulong 0\nret false\nend\nif ne rem k mul ulong 32 lb ulong 0",
      "if ne rem k ulong 64 ulong 0\nret false\nend\nif ne rem k mul ulong 32 lb ulong 0", "FAIL: ragged k not a multiple of 128 is refused"),
     ("steps-forget-the-tail", SIM, "n = add n ulong 1\nend\nret n", "n = add n ulong 0\nend\nret n", "FAIL: k=640 lb8 runs 3 steps"),
-    ("policy-op25-k-multiple-of-64", API, "if ne rem get p 0 128 0\nret 0\nend\nret 1", "if ne rem get p 0 64 0\nret 0\nend\nret 1", "FAIL: op25"),
-    ("policy-op25-wrong-variant", API, "if or eq get p 2 0 ne get p 3 1\nret 0", "if or eq get p 2 0 ne get p 3 2\nret 0", "FAIL: op25"),
-    ("policy-op25-deep-allowed", API, "if or eq get p 1 0 ne get p 4 0\nret 0", "if or eq get p 1 0 gt get p 4 9\nret 0", "FAIL: op25"),
-    ("policy-op25-ignores-permission", API, "if or eq get p 2 0 ne get p 3 1\nret 0", "if or eq get p 2 9 ne get p 3 1\nret 0", "FAIL: op25"),
+    ("policy-op25-k-multiple-of-64", API, "if ne rem get p 0 128 0\nret 0\nend\nret 1", "if ne rem get p 0 64 0\nret 0\nend\nret 1", ("FAIL: op25", "hostrest differential op=25")),
+    ("policy-op25-wrong-variant", API, "if or eq get p 2 0 ne get p 3 1\nret 0", "if or eq get p 2 0 ne get p 3 2\nret 0", ("FAIL: op25", "hostrest differential op=25")),
+    ("policy-op25-deep-allowed", API, "if or eq get p 1 0 ne get p 4 0\nret 0", "if or eq get p 1 0 gt get p 4 9\nret 0", ("FAIL: op25", "hostrest differential op=25")),
+    ("policy-op25-ignores-permission", API, "if or eq get p 2 0 ne get p 3 1\nret 0", "if or eq get p 2 9 ne get p 3 1\nret 0", ("FAIL: op25", "hostrest differential op=25")),
 )
 
 
@@ -96,7 +96,10 @@ def main():
             result = run([str(out / test)])
             text = result.stdout + result.stderr
             forbid = FORBID.get(name)
-            if result.returncode != 1 or expect not in text or (forbid and forbid in text):
+            alternatives = expect if isinstance(expect, tuple) else (expect,)
+            # the API test links the frozen C oracle: a policy mutant that disagrees with it aborts (rc 134) before the truth table speaks
+            exit_ok = result.returncode == 1 or (isinstance(expect, tuple) and result.returncode == 134)
+            if not exit_ok or not any(a in text for a in alternatives) or (forbid and forbid in text):
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
             print(f"KILLED {name} rc=1 ('{expect}')", flush=True)
             killed += 1

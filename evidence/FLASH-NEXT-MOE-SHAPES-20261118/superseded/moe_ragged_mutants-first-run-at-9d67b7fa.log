@@ -1,0 +1,19 @@
+KILLED tail-lane-count-uses-8 rc=1 ('FAIL: ragged')
+KILLED last-iteration-test-off-by-one rc=1 ('FAIL: ragged')
+KILLED last-flag-shift rc=1 ('FAIL: ragged')
+KILLED one-iteration-too-many rc=1 ('FAIL: ragged')
+KILLED loop-count-ignores-tail rc=1 ('FAIL: ragged')
+KILLED mask-branch-not-taken-polarity rc=1 ('FAIL: ragged')
+KILLED deep-kernel-allowed rc=1 ('FAIL: ragged with a deep kernel')
+KILLED ragged-permission-never-granted rc=1 ('FAIL: twin: ragged k=640 lb8 builds')
+KILLED not-a-multiple-of-128-allowed rc=1 ('FAIL: ragged k not a multiple of 128 is refused')
+KILLED steps-forget-the-tail rc=1 ('FAIL: k=640 lb8 runs 3 steps')
+Traceback (most recent call last):
+  File "/tmp/flash-moe-final/om/codegen/moe_ragged_mutants.py", line 110, in <module>
+    main()
+  File "/tmp/flash-moe-final/om/codegen/moe_ragged_mutants.py", line 103, in main
+    raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
+RuntimeError: policy-op25-k-multiple-of-64: mutant survived, crashed or failed for another reason (wanted '('FAIL: op25', 'hostrest differential op=25')', forbidden 'None'): rc=-6
+hostrest differential op=25
+
+ragged mutants exit=1

@@ -30,8 +30,9 @@ failing stage of a pipeline) and its complete output (`.out`); `receipts/SHA256S
 Other logs next to this file (long runs, each with its own command and exit line):
 
 - `ragged/codegen_moe_diff_after.log`: the exhaustive differential of the Omega MoE builders against the frozen C oracles (existing test, unchanged).
-- `ragged/moe_ragged_mutants.log`: source mutants of the ragged builder and its policy.
+- `ragged/moe_ragged_mutants.log`: source mutants of the ragged builder and its policy (14: 10 builder, 4 policy), full run at `1a5cb857`.
 - `hosttests/make_hosttests_nodiff.log`: every `HOST_TESTS` target of the head except the differential above, run with `make -k`.
+- `superseded/`: receipts that failed or were cut short, kept with the cause in `NOTE.md` (the first real-expert run: a test bug; the first mutant run: an exit-code expectation). The next run of each replaces them.
 - `wide-units/`: the receipts of the subagent that wrote the wide units, run on the working tree before the commit (superseded by receipts 06 to 08 for pass or fail).
 
 Not covered, and refused as before (receipt 03): RES COMBINE (10 or 11 weights, width 2560), the router (512 experts, top-10, k 2560), and the

@@ -11,6 +11,7 @@ from pathlib import Path
 import signal
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,19 +65,24 @@ def build(out, test, variable, c_file):
 
 
 def main():
+    prefixes = tuple(sys.argv[1:])
+    unknown = [p for p in prefixes if not p or not any(m[0].startswith(p) for m in MUTANTS)]
+    if unknown:
+        raise SystemExit(f"unknown mutant prefixes: {unknown}")
+    selected = [m for m in MUTANTS if not prefixes or m[0].startswith(prefixes)]
     lib = Path(os.environ.get("OUT_DIR", ROOT / "build")) / "libomega_gpu.a"
     if not lib.exists():
         raise RuntimeError(f"{lib} is missing: run make first")
     with tempfile.TemporaryDirectory(prefix="omega-ragged-base-") as directory:
         base = Path(directory)
         shutil.copy(lib, base / "libomega_gpu.a")
-        for test in {m[1][0] for m in MUTANTS}:
+        for test in {m[1][0] for m in selected}:
             build(base, test, "", None)
             result = run([str(base / test)])
             if result.returncode:
                 raise RuntimeError(f"baseline {test}: rc={result.returncode}\n{result.stdout}{result.stderr}")
     killed = 0
-    for name, (test, variable, parts, folder), before, after, expect in MUTANTS:
+    for name, (test, variable, parts, folder), before, after, expect in selected:
         source = "\n".join((ROOT / folder / part).read_text() for part in parts)
         if source.count(before) != 1:
             raise RuntimeError(f"{name}: mutation site is not unique ({source.count(before)})")
@@ -106,7 +112,8 @@ def main():
                 raise RuntimeError(f"{name}: mutant survived, crashed or failed for another reason (wanted '{expect}', forbidden '{forbid}'): rc={result.returncode}\n{text[-3000:]}")
             print(f"KILLED {name} rc={result.returncode} ('{witness}')", flush=True)
             killed += 1
-    print(f"CODEGEN MOE RAGGED MUTANTS PASS ({killed} source-mutant controls)")
+    scope = " SUBSET" if len(selected) < len(MUTANTS) else ""
+    print(f"CODEGEN MOE RAGGED MUTANTS{scope} PASS ({killed} source-mutant controls)")
 
 
 if __name__ == "__main__":

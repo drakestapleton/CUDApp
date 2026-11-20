@@ -54,25 +54,18 @@ def main() -> int:
         if count != 1:
             print(f"FAIL mutant {name}: site count {count}")
             return 1
-        with open(full, "w") as fh:
-            fh.write(src.replace(old, new, 1))
-        try:
-            with tempfile.TemporaryDirectory(prefix="api-shells-mutant-") as out:
-                env = dict(os.environ, OUT_DIR=out)
-                r = subprocess.run(
-                    ["bash", script, "regen"],
-                    cwd=ROOT,
-                    env=env,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                )
-        finally:
-            with open(full, "w") as fh:
-                fh.write(src)
-        if r.returncode == 0:
-            tail = r.stdout[-400:]
-            print(f"FAIL mutant {name} survived\n{tail}")
+        with tempfile.TemporaryDirectory(prefix="api-shells-mutant-") as out:
+            mutant = os.path.join(out, os.path.basename(path))
+            with open(mutant, "w") as fh:
+                fh.write(src.replace(old, new, 1))
+            env = dict(os.environ, OUT_DIR=out, API_SHELLS_MUTANT=mutant)
+            r = subprocess.run(
+                ["bash", script, "regen"], cwd=ROOT, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+        if r.returncode != 1 or "FAIL api-shells checks=" not in r.stdout:
+            print(f"FAIL mutant {name}: expected a differential mismatch, "
+                  f"got rc={r.returncode}\n{r.stdout[-400:]}")
             return 1
         print(f"KILLED {name} rc={r.returncode}")
         killed += 1

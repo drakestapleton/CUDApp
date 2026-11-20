@@ -10,7 +10,15 @@ mkdir -p "$OUT"
 if [[ "${1:-}" == "regen" ]]; then
   export OMEGA_OMC="${OMEGA_OMC:-$HOME/work/cudastack/omega-mv/seed/out/omc}"
   export OMEGA_BRIDGE="${OMEGA_BRIDGE:-$HOME/work/cudastack/omega-bridge}"
-  export OMEGA_UNITS="om/api/apish_shp.om om/api/apish_pack.om om/api/apish_slot.om om/api/apish_blk.om om/api/apish_trit.om"
+  units=()
+  for name in shp pack slot blk trit; do
+    source_file="om/api/apish_$name.om"
+    if [[ "${API_SHELLS_MUTANT:-}" == */"apish_$name.om" ]]; then
+      source_file="$API_SHELLS_MUTANT"
+    fi
+    units+=("$source_file")
+  done
+  export OMEGA_UNITS="${units[*]}"
   export OMEGA_UNITS_DEST="$OUT/gen"
   mkdir -p "$OMEGA_UNITS_DEST"
   bash om/units.sh

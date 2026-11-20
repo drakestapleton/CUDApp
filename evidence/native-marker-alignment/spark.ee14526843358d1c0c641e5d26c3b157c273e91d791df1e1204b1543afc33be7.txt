@@ -1,0 +1,41 @@
+CUDApp native allocation and marker ordering
+
+2ec7a97ca59677722c21b9e9dfffeee0b902200a
+20261120T124316Z-694d94
+name, driver_version
+NVIDIA GB10, 580.173.02
+7eb0c4140ae75318ce1e5c2b1611f768fb2b87e4e5834deeded423a0cf1868a4  m16_requalify
+
+Build from the repository root
+  gcc -O2 -Wall -Wextra -Werror \
+    -DCUDAPP_MIGRATION_PENDING_C_NVRM="${CUDAPP_MIGRATION_PENDING_C_NVRM:-0}" \
+    -DCUDAPP_MIGRATION_PENDING_C_NVRM_ALLOC="${CUDAPP_MIGRATION_PENDING_C_NVRM_ALLOC:-0}" \
+    -I./src -I./nvrm -I./m16 \
+    -I./third_party/nvidia-open-580.173.02/src/common/sdk/nvidia/inc \
+    -I./third_party/nvidia-open-580.173.02/kernel-open/common/inc \
+    -I./third_party/nvidia-open-580.173.02/kernel-open/nvidia-uvm \
+    -I./third_party/nvidia-open-580.173.02/src/nvidia/arch/nvalloc/unix/include \
+    nvrm/nvrm.c m16/m16_native.c m16/m16_requalify.c \
+    -I./src src/omega_ampere_qmd.c src/omega_gpu_chip.c src/cudapp_om_amp_runtime.c src/cudapp_om_amp_qmd.c src/cudapp_om_eng.c src/cudapp_om_chip_admit.c src/cudapp_om_chip_enum.c src/cudapp_om_nvrm_*.c src/cudapp_om_fixture_text.c -o m16/m16_requalify
+
+Hardware command (binary moved outside the checkout before execution)
+spark-window run ../m16_requalify
+Exit 0. Selected output follows.
+[OBSERVED] Marker after 100ms without doorbell: 0x00000000 (expected 0x00000000)
+NEGATIVE_CONTROL_PASS: Marker strictly remained 0x00000000 while doorbell was withheld.
+[OBSERVED] Marker after doorbell rung: 0x16c0ffee (expected 0x16c0ffee)
+POSITIVE_CONTROL_PASS: Marker successfully updated to 0x16c0ffee upon doorbell store.
+NO_LIBCUDA_PASS: Zero libcuda / libcudart mappings present in live process.
+CAUSALITY_VERIFICATION_PASS: Doorbell causality strictly confirmed.
+M16_REQUALIFICATION_PASS: Milestone 16 native execution verified.
+
+Host command
+bwrap --bind / / --dev /dev make -j2 test-om-eng-diff test-om-eng-red
+Exit 0. Selected output follows.
+om build: 44584 records, 110767 unit calls, all 28 ops reached
+C build: 44584 records, 0 unit calls
+PASS om eng diff: 44584 records identical (om vs C)
+om build: 44584 records, 110770 unit calls, all 28 ops reached
+C build: 44584 records, 0 unit calls
+FAIL om eng diff: record 136 differs
+PASS red: flipped unit answer detected

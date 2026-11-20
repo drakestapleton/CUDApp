@@ -996,7 +996,8 @@ int nvrm_vram_info(Nvrm *rm, uint64_t *free_bytes, uint64_t *total_bytes) {
 static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32_t gpu_cacheable, int local) {
     if (!rm || !out || !size || rm->faulted || size > SIZE_MAX - 0xfffULL)
         return rm ? fail(rm, "invalid or overflowed allocation size") : -1;
-    size = (size + 0xfff) & ~0xfffull;
+    size = nvrm_policy_palign(size, 0x1000);
+    if (!size) return fail(rm, "invalid or overflowed allocation size");
     if (rm->live_count >= NVRM_MAX_LIVE) return fail(rm, "live allocation table full (%d)", NVRM_MAX_LIVE);
     uint64_t va = va_take(rm, size, 0x1000);
     if (!va) return fail(rm, "GPU VA exhausted: this client's VA slot is full (the next slot belongs to another client) or the VA overflowed");

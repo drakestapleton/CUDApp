@@ -113,17 +113,27 @@ int m16_native_wait_marker(volatile uint32_t *marker, uint32_t expected, uint64_
     return m16_native_wait_marker_ge(marker, expected, timeout_ms);
 }
 
+static int marker_reached(uint32_t observed, uint32_t target) {
+    if (eng_on()) {
+        uint64_t in[2] = {observed, target}, w[16];
+        if (eng_ask(ENG_OP_SEQGE, in, 2, w) != 0) return -1;
+        return w[0] == 1;
+    }
+    return (int32_t)(observed - target) >= 0;
+}
+
 int m16_native_wait_marker_ge(volatile uint32_t *marker, uint32_t target, uint64_t timeout_ms) {
     if (!marker) return -1;
     uint64_t duration, end;
     if (__builtin_mul_overflow(timeout_ms, 1000000ull, &duration) ||
         __builtin_add_overflow(now_ns(), duration, &end)) end = UINT64_MAX;
     while (now_ns() < end) {
-        if ((int32_t)(*marker - target) >= 0) return 0;
+        int reached = marker_reached(*marker, target);
+        if (reached != 0) return reached == 1 ? 0 : -1;
         usleep(50);
         nvrm_cpu_relax();
     }
-    return ((int32_t)(*marker - target) >= 0) ? 0 : -1;
+    return marker_reached(*marker, target) == 1 ? 0 : -1;
 }
 
 int m16_native_close(M16NativeContext *ctx) {

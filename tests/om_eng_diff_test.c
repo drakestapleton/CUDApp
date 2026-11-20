@@ -711,6 +711,22 @@ int main(int argc, char **argv) {
     if (omega_gpu_platform_linux_test_set_meminfo(g_meminfo) != 0) return 2;
     omega_gpu_engine_set_backend(&g_be);
     omega_gpu_engine_test_set_clock(eng_now);
+    /* A zero timeout still samples the marker. Check the public wrapper and
+     * both sides of the serial half-range through the production binding. */
+    static const struct { uint32_t observed, target; int expected; } markers[] = {
+        {7, 7, 0}, {0, UINT32_MAX, 0}, {UINT32_MAX, 0, -1},
+        {0x7fffffffu, 0, 0}, {0x80000000u, 0, -1}
+    };
+    uint64_t before = g_opn[ENG_OP_SEQGE];
+    for (size_t j = 0; j < sizeof markers / sizeof markers[0]; j++) {
+        volatile uint32_t marker = markers[j].observed;
+        if (m16_native_wait_marker(&marker, markers[j].target, 0) != markers[j].expected)
+            return 1;
+    }
+    if (eng_on() && g_opn[ENG_OP_SEQGE] == before) {
+        fputs("M16 marker wait bypassed Omega serial ordering\n", stderr);
+        return 1;
+    }
     int i;
     for (i = 0; i < 3000; i++) trace_engine();
     for (i = 0; i < 2000; i++) trace_wait(0);

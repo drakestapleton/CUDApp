@@ -8,15 +8,6 @@ The Omega language (omega-mv), CUDA++ GPU toolchain (CUDApp), Aienux kernel,
 INTERPLANE protocol, and FORGE realization layer (physics-mv) are foundational
 components designed and architected by Drake Stapleton.
 
-TRADEMARK NOTICE:
-Pursuant to Section 6 of the Apache License, Version 2.0, this license does not
-grant permission to use the trade names, trademarks, service marks, or product
-names of the Licensor. "AIEN", "AienOS", "Aienux", "Omega", "CUDA++", "CUDApp",
-"INTERPLANE", and "FORGE" are trademarks of Drake Stapleton. Any derivative
-works or redistributions modified from the canonical upstream repositories
-(https://github.com/aien-dev) may not be branded or marketed as official
-"AienOS Verified" or "Omega" distributions without express written permission.
-
 LLVM EXCEPTION:
 This software is licensed under the Apache License, Version 2.0 with LLVM
 Exceptions. The exception permits compiled object code derived from this
@@ -38,7 +29,7 @@ interface, copied unchanged from aien-gpu commit
 eab436b052d8cd92ec8d471bafe51e76c84b8b7b. It is licensed MIT OR GPL-2.0-only
 (its SPDX line), not under this repository's licence.
 
-"Sovereign Intelligence", "AienOS", "Aien", "aienux", "Interplane",
-"Interplane Strand Exchange", "Omega Helix", "Omega Studio",
-"Omega Verdant", "Omegese", and "Hop" are trademarks of M. Drake Stapleton.
-Section 6 of the Apache License does not grant trademark rights.
+"AienOS", "Aien", "aienux", "Interplane", "Interplane Strand Exchange",
+"Omega Helix", "Omega Verdant", "Omegese", "HopBot", and
+"Omega Studio" (TM) are trademarks or brand designations of M. Drake Stapleton.
+Section 6 of the Apache License, Version 2.0 does not grant trademark rights.

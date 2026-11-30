@@ -51,7 +51,9 @@ static int case_ok;
 typedef struct { uint64_t va, size; uint32_t flags; int live, mapped; } FakeObj;
 static struct {
     uint32_t state, abi;
-    int fail_chan, fail_free, opens, closes, chan_live, chan_creates, chan_destroys, frees, maps_fixed;
+    int fail_chan, fail_destroy, fail_free, fail_close;
+    int opens, closes, chan_live, chan_creates, chan_destroys, frees, maps_fixed;
+    void *fail_unmap_addr;
     FakeObj obj[FAKE_OBJS];
     uint32_t nobj;
     struct agpu_chan_create chan;
@@ -79,7 +81,14 @@ static int f_open(const char *path, int flags) {
     fk.opens++;
     return FAKE_FD;
 }
-static int f_close(int fd) { if (g_tfd >= 0) dprintf(g_tfd, "close %d\n", fd); if (fd == FAKE_FD) fk.closes++; return 0; }
+static int f_close(int fd) {
+    if (g_tfd >= 0) dprintf(g_tfd, "close %d\n", fd);
+    if (fd == FAKE_FD) {
+        fk.closes++;
+        if (fk.fail_close) { errno = EIO; return -1; }
+    }
+    return 0;
+}
 static FakeObj *obj_of(uint32_t h) { return (h >= 1 && h <= fk.nobj && fk.obj[h - 1].live) ? &fk.obj[h - 1] : NULL; }
 static int f_ioctl_dev(int fd, unsigned long req, void *arg);
 static int f_ioctl(int fd, unsigned long req, void *arg) {
@@ -122,7 +131,9 @@ static int f_ioctl_dev(int fd, unsigned long req, void *arg) {
     }
     if (req == AGPU_CHAN_DESTROY) {
         struct agpu_chan_destroy *d = arg;
-        if (!fk.chan_live || d->channel != 77) { d->st.verdict = AGPU_RM_E_ARG; return 0; }
+        if (fk.fail_destroy || !fk.chan_live || d->channel != 77) {
+            d->st.verdict = AGPU_RM_E_RESULT; d->st.code = 17; return 0;
+        }
         fk.chan_live = 0; fk.chan_destroys++; d->st.verdict = AGPU_RM_OK; return 0;
     }
     errno = ENOTTY;
@@ -151,6 +162,7 @@ static int f_unmap(void *addr, size_t len) {
         if ((volatile uint8_t *)addr == fk.doorbell) dprintf(g_tfd, "unmap doorbell %zu\n", len);
         else dprintf(g_tfd, "unmap 0x%llx %zu\n", (unsigned long long)(uintptr_t)addr, len);
     }
+    if (addr == fk.fail_unmap_addr) { errno = EIO; return -1; }
     if ((volatile uint8_t *)addr == fk.doorbell) fk.doorbell = NULL;
     return munmap(addr, len);
 }
@@ -510,6 +522,64 @@ static void c_close_releases(void) {
     EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_OK);
 }
 
+/* A teardown refusal is not an acknowledgement. The platform keeps the descriptor and typed handles until the
+ * refused free or unmap can be retried; an uncertain close is terminal and is never retried on a possibly reused fd. */
+static void c_close_failures(void) {
+    fake_install();
+    const OmegaGpuPlatform *p = P();
+    Rig g;
+
+    EXPECT(rig_open(&g) == 0);
+    fk.fail_free = 1;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_REFUSED_DEVICE);
+    EXPECT(strstr(p->diag_text(p->ctx), "AGPU_MEM_FREE: AGPU_RM_E_ARG code 9") != NULL);
+    EXPECT(fk.closes == 0 && p->queue_retire(p->ctx, g.q) == OMEGA_GPU_PLAT_REFUSED_DEVICE);
+    fk.fail_free = 0;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_OK && fk.closes == 1);
+
+    EXPECT(rig_open(&g) == 0);
+    fk.fail_unmap_addr = g.marker_cpu.ptr;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_REFUSED_DEVICE);
+    EXPECT(strstr(p->diag_text(p->ctx), "munmap AGPU_MEM_ALLOC") != NULL && fk.closes == 1);
+    fk.fail_unmap_addr = NULL;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_OK && fk.closes == 2);
+
+    EXPECT(rig_open(&g) == 0);
+    fk.fail_close = 1;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_REFUSED_DEVICE);
+    EXPECT(strstr(p->diag_text(p->ctx), "close aien-gpu descriptor") != NULL && fk.closes == 3);
+    fk.fail_close = 0;
+    EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_REFUSED_DEVICE && fk.closes == 3);
+}
+
+/* The source-to-sink control: recovery must preserve its latch and old epoch when channel destruction is refused.
+ * Once the same retained device tears down cleanly, ordinary recovery and a fresh open still work. */
+static void c_recover_destroy_failure(void) {
+    fake_install();
+    OmegaGpuPlatformCaps caps;
+    const OmegaGpuPlatform *p = omega_gpu_platform_aien(&caps);
+    EXPECT(omega_gpu_session_set_platform(p, &caps) == OMEGA_GPU_PLAT_OK);
+    omega_gpu_session_lock();
+    EXPECT(omega_gpu_session_open() != NULL);
+    omega_gpu_session_latch_uncertain("test uncertain work");
+    omega_gpu_session_unlock();
+
+    const uint64_t epoch = omega_gpu_session_epoch();
+    fk.fail_destroy = 1;
+    EXPECT(omega_gpu_session_recover() == -1);
+    EXPECT(omega_gpu_session_is_blocked() && omega_gpu_session_epoch() == epoch);
+    EXPECT(fk.chan_live == 1 && fk.frees == 0 && fk.closes == 0);
+
+    fk.fail_destroy = 0;
+    EXPECT(omega_gpu_session_recover() == 0);
+    EXPECT(!omega_gpu_session_is_blocked() && omega_gpu_session_epoch() > epoch && fk.closes == 1);
+    omega_gpu_session_lock();
+    EXPECT(omega_gpu_session_open() != NULL);
+    omega_gpu_session_unlock();
+    omega_gpu_session_close();
+    EXPECT(fk.closes == 2);
+}
+
 typedef struct { const char *name; void (*fn)(void); } Case;
 static const Case CASES[] = {
     {"AIEN_CAPS_EQUAL_LINUX_REF", c_caps},
@@ -522,6 +592,8 @@ static const Case CASES[] = {
     {"AIEN_L2_INVAL_PREFIX", c_l2_prefix},
     {"AIEN_SESSION_OPEN_CLOSE", c_session},
     {"AIEN_DEVICE_CLOSE_RELEASES", c_close_releases},
+    {"AIEN_DEVICE_CLOSE_FAILURES_RETAIN_STATE", c_close_failures},
+    {"AIEN_RECOVER_DESTROY_FAILURE_STAYS_LATCHED", c_recover_destroy_failure},
 };
 
 int main(void) {

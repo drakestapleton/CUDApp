@@ -46,6 +46,7 @@ typedef struct {
     void *cpu;      /* == GPU VA */
     uint64_t size;  /* bytes mapped, page rounded */
     uint32_t handle; /* AGPU_MEM_ALLOC handle */
+    int object_live; /* the driver object still needs AGPU_MEM_FREE */
 } AienMem;
 
 typedef struct {
@@ -65,8 +66,11 @@ typedef struct {
     uint32_t ring_index;     /* slot of the caller's BUF_QUEUE buffer (the pushbuffer) */
     AienMem fifo, notifier;  /* GPFIFO ring + USERD, error notifier */
     uint32_t channel, token;
+    int channel_live;
     volatile uint8_t *doorbell;
     uint32_t put, retired;   /* entries enqueued / seen complete, monotonic (nvrm.h) */
+    int teardown_failed;     /* quarantine typed handles until device_close completes */
+    int close_uncertain;     /* close(2) failed: never retry a descriptor number that may have been reused */
     char err[256];           /* driver text of the last REFUSED_DEVICE */
     char diag[320];
 } AienRef;
@@ -506,25 +510,46 @@ static int mem_map(AienRef *r, uint64_t bytes, uint64_t align, uint32_t flags, A
         (void)r->sys->unmap((void *)(uintptr_t)va, (size_t)size);
         return -1;
     }
-    m->cpu = cpu; m->size = size; m->handle = a.alloc.handle;
+    m->cpu = cpu; m->size = size; m->handle = a.alloc.handle; m->object_live = 1;
     return 0;
 }
 
 /* AGPU_MEM_FREE (the GPU mapping goes first), then the CPU mapping. On a refused free nothing is unmapped unless
- * force (device close: the descriptor closes next and takes the object with it). */
+ * force. Each successful half is recorded separately so a failed forced close retains exactly what a retry needs. */
 static int mem_unmap(AienRef *r, AienMem *m, int force) {
-    if (!m->cpu) return 0;
-    AienReq f;
-    ag_req_free(&f, m->handle);
-    const int rc = rm_call(r, AGPU_MEM_FREE, &f, offsetof(struct agpu_mem_free, st), "AGPU_MEM_FREE");
-    if (rc != 0 && !force) return -1;
-    (void)r->sys->unmap(m->cpu, (size_t)m->size);
-    memset(m, 0, sizeof *m);
-    return rc;
+    char first[sizeof r->err] = {0};
+    int failed = 0;
+    if (!m->object_live && !m->cpu) return 0;
+    if (m->object_live) {
+        AienReq f;
+        ag_req_free(&f, m->handle);
+        if (rm_call(r, AGPU_MEM_FREE, &f, offsetof(struct agpu_mem_free, st), "AGPU_MEM_FREE") != 0) {
+            if (!force) return -1;
+            memcpy(first, r->err, sizeof first);
+            failed = 1;
+        } else {
+            m->object_live = 0;
+        }
+    }
+    if (m->cpu) {
+        if (r->sys->unmap(m->cpu, (size_t)m->size) != 0) {
+            if (!failed) {
+                snprintf(first, sizeof first, "munmap AGPU_MEM_ALLOC handle %u at 0x%llx: %s", m->handle,
+                         (unsigned long long)(uintptr_t)m->cpu, strerror(errno));
+                failed = 1;
+            }
+        } else {
+            m->cpu = NULL;
+        }
+    }
+    if (!m->object_live && !m->cpu) memset(m, 0, sizeof *m);
+    if (failed) memcpy(r->err, first, sizeof first);
+    return failed ? -1 : 0;
 }
 
 static int dev_ok(AienRef *r, OmegaGpuDeviceHandle d) {
-    return omega_gpu_handles_check(&r->t, d.index, d.generation, OMEGA_GPU_HANDLE_DEVICE);
+    const int rc = omega_gpu_handles_check(&r->t, d.index, d.generation, OMEGA_GPU_HANDLE_DEVICE);
+    return rc == OMEGA_GPU_PLAT_OK && r->teardown_failed ? OMEGA_GPU_PLAT_REFUSED_DEVICE : rc;
 }
 
 static int buf_ok(AienRef *r, OmegaGpuBufferHandle b, uint32_t *kind) {
@@ -533,6 +558,7 @@ static int buf_ok(AienRef *r, OmegaGpuBufferHandle b, uint32_t *kind) {
     const uint32_t k = r->t.kind[b.index];
     if (k != OMEGA_GPU_HANDLE_BUF_DATA && k != OMEGA_GPU_HANDLE_BUF_CODE && k != OMEGA_GPU_HANDLE_BUF_QUEUE)
         return OMEGA_GPU_PLAT_REFUSED_BAD_HANDLE;
+    if (r->teardown_failed) return OMEGA_GPU_PLAT_REFUSED_DEVICE;
     if (kind) *kind = k;
     return OMEGA_GPU_PLAT_OK;
 }
@@ -606,22 +632,47 @@ static int ref_device_open(void *ctx, uint32_t ordinal, OmegaGpuDeviceHandle *ou
     rc = omega_gpu_handles_open(&r->t, OMEGA_GPU_HANDLE_DEVICE, 0, 1, 0, &out->index, &out->generation);
     if (rc != OMEGA_GPU_PLAT_OK) { (void)r->sys->close_dev(r->fd); r->fd = -1; rc = refuse(r, rc, "device_open"); goto out; }
     r->dev = *out;
+    r->teardown_failed = 0;
+    r->close_uncertain = 0;
     r->diag[0] = '\0';
 out:
     ref_unlock(r);
     return rc;
 }
 
-/* Channel and its memory; called with r->mu held. -1 (r->err set) when AGPU_CHAN_DESTROY refused and !force. */
+static int channel_pending(const AienRef *r) {
+    return r->channel_live || r->doorbell || r->fifo.object_live || r->fifo.cpu ||
+           r->notifier.object_live || r->notifier.cpu;
+}
+
+/* Channel and its memory; called with r->mu held. A refused destroy leaves every dependency mapped because old work
+ * may still use it. Later failures retain only the object or mapping that still needs release. */
 static int channel_release(AienRef *r, int force) {
-    AienReq d;
-    ag_req_destroy(&d, r->channel);
-    if (rm_call(r, AGPU_CHAN_DESTROY, &d, offsetof(struct agpu_chan_destroy, st), "AGPU_CHAN_DESTROY") != 0 && !force) return -1;
-    if (r->doorbell) (void)r->sys->unmap((void *)(uintptr_t)r->doorbell, OMEGA_GPU_AIEN_DOORBELL_BYTES);
-    (void)mem_unmap(r, &r->fifo, 1);
-    (void)mem_unmap(r, &r->notifier, 1);
-    r->doorbell = NULL;
-    r->channel = r->token = 0;
+    char first[sizeof r->err] = {0};
+    int failed = 0;
+    if (r->channel_live) {
+        AienReq d;
+        ag_req_destroy(&d, r->channel);
+        if (rm_call(r, AGPU_CHAN_DESTROY, &d, offsetof(struct agpu_chan_destroy, st), "AGPU_CHAN_DESTROY") != 0)
+            return -1;
+        r->channel_live = 0;
+        r->channel = r->token = 0;
+    }
+    if (r->doorbell) {
+        if (r->sys->unmap((void *)(uintptr_t)r->doorbell, OMEGA_GPU_AIEN_DOORBELL_BYTES) != 0) {
+            snprintf(first, sizeof first, "munmap doorbell page: %s", strerror(errno));
+            failed = 1;
+        } else {
+            r->doorbell = NULL;
+        }
+    }
+    if (mem_unmap(r, &r->fifo, force) != 0) {
+        if (!failed) { memcpy(first, r->err, sizeof first); failed = 1; }
+    }
+    if (mem_unmap(r, &r->notifier, force) != 0) {
+        if (!failed) { memcpy(first, r->err, sizeof first); failed = 1; }
+    }
+    if (failed) { memcpy(r->err, first, sizeof first); return -1; }
     r->put = r->retired = 0;
     memset(&r->queue, 0, sizeof r->queue);
     r->ring_index = 0;
@@ -631,24 +682,83 @@ static int channel_release(AienRef *r, int force) {
 static int ref_device_close(void *ctx, OmegaGpuDeviceHandle dev) {
     AienRef *r = ctx;
     ref_lock(r);
-    int rc = dev_ok(r, dev);
+    int rc = omega_gpu_handles_check(&r->t, dev.index, dev.generation, OMEGA_GPU_HANDLE_DEVICE);
     if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, "device_close"); ref_unlock(r); return rc; }
-    /* Every handle of the device goes stale. Unlike the RM client, a mapping of an aien-gpu object keeps it alive past
-     * close(fd), so every live buffer is released here. */
-    if (r->queue.generation != 0u) (void)channel_release(r, 1);
+    if (r->close_uncertain) {
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (descriptor close uncertain)");
+        ref_unlock(r);
+        return rc;
+    }
+    /* A mapping of an aien-gpu object keeps it alive past close(fd). Destroy the channel before any buffer it may use,
+     * release every mapping, and stop before descriptor close on the first uncertain boundary. */
+    if ((r->queue.generation != 0u || channel_pending(r)) && channel_release(r, 1) != 0) {
+        r->teardown_failed = 1;
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (channel teardown fault)");
+        ref_unlock(r);
+        return rc;
+    }
+    char first[sizeof r->err] = {0};
+    int failed = 0;
     for (uint32_t i = 0; i < OMEGA_GPU_HANDLE_SLOTS; i++) {
         if (!r->t.live[i] || i == dev.index) continue;
-        if (r->t.kind[i] != OMEGA_GPU_HANDLE_QUEUE) (void)mem_unmap(r, &r->mem[i], 1);
-        (void)omega_gpu_handles_close(&r->t, i, r->t.generation[i], r->t.kind[i]);
+        if (r->t.kind[i] != OMEGA_GPU_HANDLE_QUEUE && mem_unmap(r, &r->mem[i], 1) != 0 && !failed) {
+            memcpy(first, r->err, sizeof first);
+            failed = 1;
+        }
+    }
+    if (failed) {
+        memcpy(r->err, first, sizeof first);
+        r->teardown_failed = 1;
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (memory teardown fault)");
+        ref_unlock(r);
+        return rc;
+    }
+    /* Only a successful descriptor close acknowledges that descriptor-owned objects are dead. A failed close may
+     * already have released its integer, so quarantine the platform rather than retrying a possibly reused fd. */
+    if (r->fd >= 0 && r->sys->close_dev(r->fd) != 0) {
+        snprintf(r->err, sizeof r->err, "close aien-gpu descriptor %d: %s", r->fd, strerror(errno));
+        r->teardown_failed = 1;
+        r->close_uncertain = 1;
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (driver teardown fault)");
+        ref_unlock(r);
+        return rc;
+    }
+    r->fd = -1;
+    /* The remote lifetime is now closed. Retire every typed handle, checking even invariant-preserving local closes so
+     * an unexpected table inconsistency cannot be converted into a teardown acknowledgement. */
+    for (uint32_t i = 0; i < OMEGA_GPU_HANDLE_SLOTS; i++) {
+        if (!r->t.live[i] || i == dev.index) continue;
+        const int hrc = omega_gpu_handles_close(&r->t, i, r->t.generation[i], r->t.kind[i]);
+        if (hrc != OMEGA_GPU_PLAT_OK) {
+            if (!failed) {
+                snprintf(first, sizeof first, "close typed handle %u: %s", i, omega_gpu_platform_refusal_name(hrc));
+                failed = 1;
+            }
+            continue;
+        }
         memset(&r->mem[i], 0, sizeof r->mem[i]);
         r->rights[i] = 0;
         r->gpu_cached[i] = 0;
     }
-    (void)omega_gpu_handles_close(&r->t, dev.index, dev.generation, OMEGA_GPU_HANDLE_DEVICE);
+    if (failed) {
+        memcpy(r->err, first, sizeof first);
+        r->teardown_failed = 1;
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (handle teardown fault)");
+        ref_unlock(r);
+        return rc;
+    }
+    rc = omega_gpu_handles_close(&r->t, dev.index, dev.generation, OMEGA_GPU_HANDLE_DEVICE);
+    if (rc != OMEGA_GPU_PLAT_OK) {
+        snprintf(r->err, sizeof r->err, "close device handle: %s", omega_gpu_platform_refusal_name(rc));
+        r->teardown_failed = 1;
+        rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "device_close (handle teardown fault)");
+        ref_unlock(r);
+        return rc;
+    }
     memset(&r->dev, 0, sizeof r->dev);
     r->l2_inval_pending = 0;
-    (void)r->sys->close_dev(r->fd);
-    r->fd = -1;
+    r->teardown_failed = 0;
+    r->close_uncertain = 0;
     ref_unlock(r);
     return OMEGA_GPU_PLAT_OK;
 }
@@ -760,11 +870,13 @@ static int ref_poll_word(void *ctx, OmegaGpuBufferHandle b, uint64_t off, uint32
 }
 
 static int queue_ok(AienRef *r, OmegaGpuQueueHandle q) {
-    return omega_gpu_handles_check(&r->t, q.index, q.generation, OMEGA_GPU_HANDLE_QUEUE);
+    const int rc = omega_gpu_handles_check(&r->t, q.index, q.generation, OMEGA_GPU_HANDLE_QUEUE);
+    return rc == OMEGA_GPU_PLAT_OK && r->teardown_failed ? OMEGA_GPU_PLAT_REFUSED_DEVICE : rc;
 }
 
 /* GPFIFO ring + USERD in one GPU-uncached buffer (the CPU publishes both; nvrm_channel), the error notifier,
- * AGPU_CHAN_CREATE, the doorbell page. Called with r->mu held; -1 with r->err set and nothing left behind. */
+ * AGPU_CHAN_CREATE, the doorbell page. Called with r->mu held; -1 with r->err set. A failed unwind remains tracked
+ * and quarantined for device_close. */
 static int channel_create(AienRef *r) {
     if (mem_map(r, OMEGA_GPU_AIEN_FIFO_BYTES, 0, AGPU_MEM_GPU_UNCACHED, &r->fifo) != 0) return -1;
     if (mem_map(r, OMEGA_GPU_AIEN_NOTIFIER_BYTES, 0, AGPU_MEM_GPU_UNCACHED, &r->notifier) != 0) {
@@ -779,6 +891,7 @@ static int channel_create(AienRef *r) {
     }
     r->channel = c.chan.channel;
     r->token = c.chan.token;
+    r->channel_live = 1;
     void *db = r->sys->map(NULL, OMEGA_GPU_AIEN_DOORBELL_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, r->fd, c.chan.doorbell_off);
     if (db == MAP_FAILED) {
         char keep[sizeof r->err];
@@ -805,8 +918,10 @@ static int ref_queue_open(void *ctx, OmegaGpuDeviceHandle dev, OmegaGpuBufferHan
     if (rc == OMEGA_GPU_PLAT_OK) rc = omega_gpu_handles_open(&r->t, OMEGA_GPU_HANDLE_QUEUE, 0, 1, 0, &out->index, &out->generation);
     if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, "queue_open"); ref_unlock(r); return rc; }
     if (channel_create(r) != 0) {
+        const int cleanup_pending = channel_pending(r);
         (void)omega_gpu_handles_close(&r->t, out->index, out->generation, OMEGA_GPU_HANDLE_QUEUE);
         memset(out, 0, sizeof *out);
+        if (cleanup_pending) r->teardown_failed = 1;
         rc = refuse(r, OMEGA_GPU_PLAT_REFUSED_DEVICE, "aien_gpu_chan_create");
         ref_unlock(r);
         return rc;
@@ -821,7 +936,10 @@ static int ref_queue_close(void *ctx, OmegaGpuQueueHandle q) {
     AienRef *r = ctx;
     ref_lock(r);
     int rc = queue_ok(r, q);
-    if (rc == OMEGA_GPU_PLAT_OK && channel_release(r, 0) != 0) rc = OMEGA_GPU_PLAT_REFUSED_DEVICE;
+    if (rc == OMEGA_GPU_PLAT_OK && channel_release(r, 0) != 0) {
+        r->teardown_failed = 1;
+        rc = OMEGA_GPU_PLAT_REFUSED_DEVICE;
+    }
     if (rc == OMEGA_GPU_PLAT_OK) rc = omega_gpu_handles_close(&r->t, q.index, q.generation, OMEGA_GPU_HANDLE_QUEUE);
     if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, "queue_close"); ref_unlock(r); return rc; }
     ref_unlock(r);

@@ -18,8 +18,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 1 # The first scan checks the complete candidate tree without unrelated remote refs.
       - name: Scanner detections and error refusal controls
         run: bash tools/extract/audit-selftest.sh
+      - name: Candidate checkout scan
+        run: bash tools/extract/audit-scan.sh . "$RUNNER_TEMP/audit-candidate"
+      - name: Fetch full main publication history
+        if: github.event_name == 'push'
+        run: git fetch --no-tags --unshallow origin main
+      - name: Full main publication history scan
+        if: github.event_name == 'push'
+        run: bash tools/extract/audit-scan.sh . "$RUNNER_TEMP/audit-main-history"
   host-tests:
     runs-on: ubuntu-24.04-arm
     # The #280 union runs 188 host targets; the reviewed head's serial run was inside target 27

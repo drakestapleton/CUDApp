@@ -645,9 +645,13 @@ static int ref_queue_close(void *ctx, OmegaGpuQueueHandle q) {
     LinuxRef *r = ctx;
     ref_lock(r);
     int rc = queue_ok(r, q);
+    const int slot = rc == OMEGA_GPU_PLAT_OK ? xq_slot(r, q) : -1;
+    /* Closing a handle is not retirement. Keep the queue and ring association authoritative until the caller has
+     * observed completion and retired the published entry, or device_close tears down the whole driver context. */
+    if (rc == OMEGA_GPU_PLAT_OK && (slot >= 0 ? r->xinflight[slot] : r->inflight) != 0u)
+        rc = OMEGA_GPU_PLAT_REFUSED_BUSY;
     if (rc == OMEGA_GPU_PLAT_OK) rc = omega_gpu_handles_close(&r->t, q.index, q.generation, OMEGA_GPU_HANDLE_QUEUE);
     if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, "queue_close"); ref_unlock(r); return rc; }
-    const int slot = xq_slot(r, q);
     if (slot >= 0) { memset(&r->xq[slot], 0, sizeof r->xq[slot]); memset(&r->xring[slot], 0, sizeof r->xring[slot]); r->xinflight[slot] = 0; ref_unlock(r); return OMEGA_GPU_PLAT_OK; }
     memset(&r->queue, 0, sizeof r->queue);
     r->inflight = 0;

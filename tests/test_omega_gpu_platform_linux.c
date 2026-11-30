@@ -6,9 +6,10 @@
  * an interrupt) and passes the contract check; the hosted session installs it by default; the session makes the same
  * driver calls in the same order as before P07 cut C (channel, then the four session buffers through
  * nvrm_alloc_gpu_uncached, one submit with the C3 tail, both marker waits, close); the reference refuses a GPU-cached
- * buffer, a poll of a buffer that is not HOST_POLLED, freeing the live queue ring, an oversize submit and every handle
- * of a closed device; the driver's own failure text survives an open failure; a marker that never lands latches the
- * session, which then frees nothing and closes nothing. Each case runs in its own child process.
+ * buffer, a poll of a buffer that is not HOST_POLLED, freeing the live queue ring, closing an unretired queue, an
+ * oversize submit and every handle of a closed device; the driver's own failure text survives an open failure; a
+ * marker that never lands latches the session, which then frees nothing and closes nothing. Each case runs in its own
+ * child process.
  */
 #include "fake_m16_native.h"
 #include "nvrm.h"
@@ -335,6 +336,11 @@ static void c_submit_refused_while_unretired(void) {
     static const uint32_t NOP[2] = { 0, 0 };
     const int submits0 = fk.submit_calls, retires0 = g_retires;
     EXPECT(p->queue_submit(p->ctx, s->queue, NOP, 2) == OMEGA_GPU_PLAT_OK);
+    const int frees0 = fk.free_calls;
+    EXPECT(p->queue_close(p->ctx, s->queue) == OMEGA_GPU_PLAT_REFUSED_BUSY); /* the published entry still owns the ring */
+    EXPECT(p->dma_free(p->ctx, s->pb.handle) == OMEGA_GPU_PLAT_REFUSED_BUSY); /* failed close preserved the association */
+    EXPECT(fk.free_calls == frees0); /* no unmap or VA release reached the driver */
+    EXPECT(strstr(p->diag_text(p->ctx), "dma_free") != NULL);
     EXPECT(p->queue_submit(p->ctx, s->queue, NOP, 2) == OMEGA_GPU_PLAT_REFUSED_BUSY); /* first one not retired */
     EXPECT(fk.submit_calls - submits0 == 1); /* the refusal reached no driver call: no copy, no doorbell */
     EXPECT(strstr(p->diag_text(p->ctx), "queue_submit") != NULL);
@@ -348,6 +354,8 @@ static void c_submit_refused_while_unretired(void) {
     OmegaGpuLaunch L = launch_desc(1000); /* the session's own launch path still runs submit, wait, retire */
     EXPECT(omega_gpu_session_launch(&L, NULL, NULL) == 0);
     EXPECT(omega_gpu_session_launch(&L, NULL, NULL) == 0);
+    EXPECT(p->queue_close(p->ctx, s->queue) == OMEGA_GPU_PLAT_OK); /* retirement restores ordinary close and free */
+    EXPECT(p->dma_free(p->ctx, s->pb.handle) == OMEGA_GPU_PLAT_OK);
     omega_gpu_session_unlock();
 }
 
@@ -372,6 +380,8 @@ static void c_extra_queue_submit_refused_while_unretired(void) {
     const int submits0 = fk.submit_calls;
     EXPECT(p->queue_submit(p->ctx, q1, NOP, 2) == OMEGA_GPU_PLAT_OK);
     EXPECT(fk.chan_submit_calls == 1);
+    EXPECT(p->queue_close(p->ctx, q1) == OMEGA_GPU_PLAT_REFUSED_BUSY); /* extra queues preserve their own live ring */
+    EXPECT(strstr(p->diag_text(p->ctx), "queue_close") != NULL);
     EXPECT(p->queue_submit(p->ctx, q1, NOP, 2) == OMEGA_GPU_PLAT_REFUSED_BUSY); /* first one not retired */
     EXPECT(fk.chan_submit_calls == 1); /* the refusal reached no driver call: no copy, no doorbell */
     EXPECT(strstr(p->diag_text(p->ctx), "queue_submit") != NULL);
@@ -387,6 +397,7 @@ static void c_extra_queue_submit_refused_while_unretired(void) {
     EXPECT(p->queue_submit(p->ctx, q1, NOP, 2) == OMEGA_GPU_PLAT_OK);
     EXPECT(fk.chan_submit_calls == 2);
     EXPECT(p->queue_retire(p->ctx, q1) == OMEGA_GPU_PLAT_OK);
+    EXPECT(p->queue_close(p->ctx, q1) == OMEGA_GPU_PLAT_OK); /* retirement restores ordinary extra-queue close */
     omega_gpu_session_unlock();
 }
 

@@ -12,6 +12,7 @@
  * allocated, copy-in to an unallocated buffer, and so on).
  */
 #include "omega_gpu_engine.h"
+#include "omega_gpu_recovery.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -757,6 +758,8 @@ static void case_uncertain(void)
         EXPECT(F.count[C_DIAG] == k);
         EXPECT(r2.retained == 0);
         EXPECT(omega_gpu_engine_is_blocked() == 1);
+        EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION) == OMEGA_GPU_RECOVERY_BLOCKED);
+        EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_BLOCKED);
         case_end("UNCERTAIN_BLOCKS_NEXT_JOB_NO_BACKEND_CALL");
 
         /* test reset clears it; a fresh fake then runs a good job */
@@ -1077,6 +1080,18 @@ static void case_block_and_backend(void)
     omega_gpu_engine_test_reset_block();
     case_begin();
     EXPECT(omega_gpu_engine_is_blocked() == 0);
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION) == OMEGA_GPU_RECOVERY_OK);
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_BUSY);
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_OK);
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_SESSION);
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_SESSION);
+    EXPECT(omega_gpu_recovery_is_blocked());
+    EXPECT(omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_ENGINE));
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_ENGINE);
+    EXPECT(!omega_gpu_recovery_is_blocked());
     make_job(&job);
     rc = run(&job, &r);
     EXPECT(rc == OMEGA_GPU_ENGINE_OK);

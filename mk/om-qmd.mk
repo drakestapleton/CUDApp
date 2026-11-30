@@ -36,7 +36,7 @@ test-om-qmd-red: $(OM_QMD_DIR)/sweep_red
 #   make test-om-eng-mutants  recompiled eng.om mutants must fail the differential or the backend test
 #                             (needs OMEGA_OMC, OMEGA_BRIDGE and the eng_c transcript of test-om-eng-diff)
 OM_ENG_C_PARTS = $(foreach p,ENGINE WAIT MEMRESV MEMCACHE SERVING M16NATIVE M16WAIT PLATFORM SUBMIT BWENGINE REQUALIFY CONCURRENT VISIBILITY LIFECYCLE ENGINE_FIXTURE_REST CLOCK_SCALARS,-DCUDAPP_MIGRATION_PENDING_C_$(p))
-OM_ENG_SRCS = tests/om_eng_diff_test.c src/omega_gpu_engine.c src/omega_gpu_wait.c src/omega_gpu_platform.c \
+OM_ENG_SRCS = tests/om_eng_diff_test.c src/omega_gpu_engine.c src/omega_gpu_recovery.c src/omega_gpu_wait.c src/omega_gpu_platform.c \
 	src/omega_gpu_mem_reserve.c src/omega_gpu_mem_cached.c src/omega_gpu_serving.c src/omega_gpu_platform_linux.c \
 	src/omega_gpu_fmt.c src/omega_ampere_qmd.c src/cudapp_om_amp_runtime.c m16/m16_gpu_wait.c m16/m16_native.c nvrm/nvrm.c
 OM_ENG_UNIT ?= src/cudapp_om_eng.c

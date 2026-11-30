@@ -82,6 +82,8 @@ src/omega_gpu_elementwise_api.c	CHIP_SPECIFIC	Generates and launches its own ele
 src/omega_gpu_elementwise_api.h	CHIP_SPECIFIC	Elementwise API; kernel type OmegaBlackwellKernel comes from omega_blackwell_matmul.h.	NO_HOSTED_INCLUDE
 src/omega_gpu_engine.c	PORTABLE	The engine state machine (open, validate, submit, verify, close, named failure steps). Builds in make gpu-engine-freestanding; errno and the default clock exist only in the hosted build.	FREESTANDING_PROVEN
 src/omega_gpu_engine.h	PORTABLE	Engine contract and OmegaGpuBackend function table; includes only stddef.h and stdint.h.	NO_HOSTED_INCLUDE
+src/omega_gpu_recovery.c	PORTABLE	Process-wide submission admission and owner-specific uncertain-completion latches using compiler atomics only.	FREESTANDING_PROVEN
+src/omega_gpu_recovery.h	PORTABLE	Internal coordinator interface; carries no operating-system, driver or chip types.	NO_HOSTED_INCLUDE
 src/omega_gpu_fmt.c	PORTABLE	Bounded text formatter that replaces snprintf in the session. Builds in make gpu-engine-freestanding.	FREESTANDING_PROVEN
 src/omega_gpu_fmt.h	PORTABLE	Formatter interface; includes only stddef.h.	NO_HOSTED_INCLUDE
 src/omega_gpu_fp8_api.c	CHIP_SPECIFIC	Launches the FP8 GEMV through Blackwell generators and command lists, with GPU-cached weight buffers.	HOSTED_LIBC

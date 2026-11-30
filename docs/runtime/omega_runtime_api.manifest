@@ -12,7 +12,7 @@
 # After a deliberate header change: edit the line here, run `tools/runtime_api_check.sh --bless` to refresh numbers, review the diff,
 # and bump the version (MAJOR/MINOR/PATCH, rule in API.md section 2; tools/runtime_api_semver.sh checks the bump against the base).
 # Names a manifest header declares that are NOT API go in omega_runtime_api.internal, each with a reason (the check fails otherwise).
-abi omega_runtime 0.18.0
+abi omega_runtime 0.18.1
 header src/omega_runtime_api.h
 header src/omega_gpu_platform.h
 header src/omega_gpu_session.h
@@ -41,7 +41,7 @@ header src/omega_gpu_mathlibs_api.h
 # ---- version ----
 const OMEGA_RUNTIME_API_VERSION_MAJOR 0
 const OMEGA_RUNTIME_API_VERSION_MINOR 18
-const OMEGA_RUNTIME_API_VERSION_PATCH 0
+const OMEGA_RUNTIME_API_VERSION_PATCH 1
 const OMEGA_RUNTIME_API_VERSION 18
 fn omega_runtime_api_version fn() -> u32 # EXPERIMENTAL
 # ---- platform contract (src/omega_gpu_platform.h, ABI 1.2) ----
@@ -162,6 +162,7 @@ fn omega_gpu_session_unlock fn() -> () # STABLE
 fn omega_gpu_session_open fn() -> *mut OmegaGpuSession # STABLE
 fn omega_gpu_session_target_sm fn() -> u32 # EXPERIMENTAL
 fn omega_gpu_session_is_open fn() -> bool # STABLE
+# Process-wide query: session, engine and direct-launcher owners contribute latches.
 fn omega_gpu_session_is_blocked fn() -> i32 # STABLE
 fn omega_gpu_session_close fn() -> () # STABLE
 fn omega_gpu_session_open_count fn() -> u32 # STABLE
@@ -301,6 +302,7 @@ field OmegaGpuBackend free_buf 112 8 ptr 1
 field OmegaGpuBackend close 120 8 ptr 1
 fn omega_gpu_execute fn(*const OmegaGpuJob, *mut OmegaGpuResult) -> i32 # EXPERIMENTAL
 fn omega_gpu_engine_set_backend fn(*const OmegaGpuBackend) -> () # EXPERIMENTAL
+# Process-wide query; test reset clears only the engine owner and is INTERNAL.
 fn omega_gpu_engine_is_blocked fn() -> i32 # EXPERIMENTAL
 fn omega_gpu_engine_set_clock fn(fn() -> u64) -> () # EXPERIMENTAL
 fn omega_gpu_engine_failure_name fn(i32) -> *const c_char # EXPERIMENTAL

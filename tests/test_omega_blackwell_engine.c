@@ -32,6 +32,7 @@
  * The CPU barrier (dsb sy) has no effect a host can observe; it is chip only.
  */
 #include "omega_gpu_engine.h"
+#include "omega_gpu_recovery.h"
 #include "omega_blackwell_engine.h"
 #include "omega_blackwell_submit.h"
 #include "omega_blackwell_encoder.h"
@@ -593,6 +594,9 @@ static void uncertain_case(const char *tag, int mk, int mk2, int sem, uint32_t f
     }
     idf(id, sizeof id, tag, "retained_and_blocked");
     check(id, res.retained == 1 && omega_gpu_engine_is_blocked() == 1);
+    idf(id, sizeof id, tag, "blocks_session_and_direct");
+    check(id, omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION) == OMEGA_GPU_RECOVERY_BLOCKED &&
+              omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_BLOCKED);
     idf(id, sizeof id, tag, "nothing_freed_nothing_closed");
     check(id, fk.free_calls == 0 && fk.close_calls == 0 && fk.live == 8 && fk.device_open == 1 &&
               tcount(T_FREE) == 0 && tcount(T_CLOSE) == 0);
@@ -1038,6 +1042,43 @@ static void case_persistent_device(void)
     setenv("OMEGA_GPU_ENGINE_NO_PERSIST", "1", 1);
 }
 
+/* A direct launcher that cannot acknowledge teardown after a timeout must
+ * leave the shared latch set, and the next direct call must not reopen RM. */
+static void case_direct_timeout_close_fault(void)
+{
+    static uint32_t a[16], b[16], c[16], code[4];
+    OmegaBlackwellKernel kernel;
+    OmegaMatMulSpec spec;
+    int opens;
+    int rc;
+
+    begin_case();
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_DIRECT);
+    memset(&kernel, 0, sizeof kernel);
+    memset(&spec, 0, sizeof spec);
+    kernel.code = (uint8_t *)code;
+    kernel.code_size = sizeof code;
+    kernel.gpr_count = 32;
+    spec.m = spec.k = spec.n = 4;
+    spec.precision = OMEGA_MATMUL_PRECISION_INT32;
+    fk.kernel_mode = FK_KERNEL_SKIP;
+    fk.marker_mode = FK_SYNC_NEVER;
+    fk.close_fail = 1;
+
+    rc = omega_blackwell_execute_matmul(&spec, &kernel, a, b, c, NULL);
+    check("sim_direct_timeout_failed_close_latches", rc != 0 && fk.close_calls == 1 &&
+          omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_DIRECT));
+    check("sim_direct_timeout_blocks_other_families",
+          omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION) == OMEGA_GPU_RECOVERY_BLOCKED &&
+          omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_ENGINE) == OMEGA_GPU_RECOVERY_BLOCKED);
+    opens = fk.open_calls;
+    rc = omega_blackwell_execute_matmul(&spec, &kernel, a, b, c, NULL);
+    check("sim_direct_latch_refuses_before_reopen", rc != 0 && fk.open_calls == opens);
+
+    fk.close_fail = 0;
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_DIRECT);
+}
+
 int main(void)
 {
     /* The cases above case_persistent_device() check the one-open-per-job lifecycle
@@ -1064,6 +1105,7 @@ int main(void)
     case_table_guards();
     case_close_unmaps_sync_words();
     case_vector();
+    case_direct_timeout_close_fault();
     case_persistent_device();
 
     omega_gpu_engine_set_backend(NULL);

@@ -227,11 +227,11 @@ int omega_gpu_execute(const OmegaGpuJob *job, OmegaGpuResult *result);
  * host tests set a fake. */
 void omega_gpu_engine_set_backend(const OmegaGpuBackend *backend);
 
-/* 1 once an uncertain completion has blocked this process, else 0. */
+/* 1 once any runtime family has an unacknowledged uncertain completion, else 0. */
 int omega_gpu_engine_is_blocked(void);
 
-/* TEST ONLY. Clears the block. Production code must never call this: a blocked
- * process stays blocked because the GPU may still be running. */
+/* TEST ONLY. Clears only the engine-owned block. Production code must never call this:
+ * a blocked process stays blocked because the GPU may still be running. */
 void omega_gpu_engine_test_reset_block(void);
 
 /* TEST ONLY. Forces the blocked state so tests can exercise the blocked

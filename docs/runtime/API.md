@@ -1,6 +1,6 @@
 # Omega Runtime API v0
 
-Omega Runtime API version: 0.18.0
+Omega Runtime API version: 0.18.1
 
 Status: first written version, 2026-10-19 (slice R1, omega-mv#594, tracking #593). Source of truth is the C headers in
 `src/`. This file describes them; `docs/runtime/omega_runtime_api.manifest` lists them; `make test-runtime-api` checks the
@@ -41,8 +41,11 @@ signature against the headers on every run.
 
 ## 2. Version and compatibility rule
 
-The version is MAJOR.MINOR.PATCH (semantic versioning), currently **0.18.0**. It is a property of the list of entries and
+The version is MAJOR.MINOR.PATCH (semantic versioning), currently **0.18.1**. It is a property of the list of entries and
 their behaviour, not of the library build. Changes so far:
+- 0.18.1: fixes the STABLE process-latch contract. Session, command-list, job-engine and direct Blackwell submissions
+  share one admission coordinator. An uncertain owner blocks every family until its teardown is positively acknowledged;
+  session recovery clears only the session owner, and a failed direct close leaves the direct owner blocked.
 - 0.18.0: adds experimental seeded row softmax/layernorm/rmsnorm, ReLU/GELU/SiLU and implicit conv2d, a shared DNN storage-format contract, and native f16 inputs to any-shape attention. Native scalar f16 conversion is implemented in the seeded sm_121 encoder. Shape admission and kernel arithmetic are Omega; C execution entries are memory/session shells. Hardware qualification is NOT_RUN.
 - 0.17.0: adds experimental seeded-Omega arbitrary-shape f32/bf16 attention, `omega_gpu_attn_any`, with a CPU-only code-generation entry. Geometry, GQA and causal tails are decided in `om/attn-any/`; hardware qualification is NOT_RUN. Existing tuned model-shape entries are unchanged.
 - 0.16.0: adds experimental complete-access-set command-list recording and whole-program planning/submission. The seeded planner compares all outstanding dispatches, drains RAW/WAR/WAW hazards (including overlapping VA aliases), retains admission and completion ordering, and refuses programs that cannot fit one submission. Legacy recording/submission remains conservative.
@@ -196,11 +199,13 @@ named states and returns success or exactly one named failure. EXPERIMENTAL.
   carries the driver's own text. Do not read a bare return code as the cause.
 - If the chip's completion cannot be confirmed (a completion wait ran out of time, the completion poll was refused, or a launch was cancelled after submit),
   the work may still be running and still be reading or writing your buffers. The process then **latches**:
-  `omega_gpu_session_is_blocked()` returns 1 for the rest of the process, every later launch is refused, close and reopen are
-  refused, and nothing is returned to the platform.
+  `omega_gpu_session_is_blocked()` and `omega_gpu_engine_is_blocked()` return 1, and the shared admission coordinator
+  refuses session, command-list, job-engine and direct Blackwell submissions.
 - After the latch, every buffer freed through `omega_gpu_session_free` is **parked**: kept allocated, counted by
   `omega_gpu_session_parked`, never released. Handles stay valid for inspection (`omega_gpu_session_is_parked`).
-- Today there is no way back from a latch except ending the process. Recovery is open work (omega-mv#518).
+- `omega_gpu_session_recover()` may clear only a session-owned latch after platform close acknowledges teardown. A direct
+  launcher clears only its own latch after `m16_native_close` succeeds. The engine has no production recovery entry;
+  its uncertain owner remains blocked until process exit. One owner's recovery never clears another owner's latch.
 
 **Threads.** One process-wide lock (the platform LOCK service, lock id `OMEGA_GPU_SESSION_LOCK_ID`, which is 0). A call
 sequence that touches the device (open, alloc, launch, readback) is done between `omega_gpu_session_lock()` and
@@ -208,7 +213,7 @@ sequence that touches the device (open, alloc, launch, readback) is done between
 (non-recursive) pthread mutex (`locks[id]`, `src/omega_gpu_platform_linux.c:29` and `:119`), so taking it twice from one thread
 deadlocks. These take the lock themselves and must be called without it: `omega_gpu_session_close`, `omega_gpu_cmdlist_create`,
 `omega_gpu_cmdlist_free`, and every library call of section 9.5 (matmul, elementwise, attention, serving).
-`omega_gpu_session_cancel` may be called from any thread without the lock (header). `omega_gpu_session_is_blocked` reads the latch with an atomic load (`src/omega_gpu_session.c:157`), so it is safe without the lock too.
+`omega_gpu_session_cancel` may be called from any thread without the lock (header). `omega_gpu_session_is_blocked` reads the process-wide submission coordinator with atomic loads, so it is safe without the lock and also reports uncertainty latched by the job engine or a direct launcher.
 `omega_gpu_session_last_error` returns a pointer into one process-wide text buffer: read it under the lock, before the next call.
 
 ### 3.1 A minimal sequence (sketch)
@@ -274,7 +279,7 @@ STABLE: the latch query that every caller needs.
 ```c
 int omega_gpu_session_is_blocked(void);
 ```
-Returns 1 once an uncertain completion has latched this process, else 0. Any thread.
+Returns 1 while any runtime family has an unacknowledged uncertain completion, else 0. Any thread.
 
 #### `omega_gpu_session_close`
 STABLE: the only way to close the device; its refusal after a latch is part of the error model.
@@ -802,7 +807,7 @@ probes, serving-daemon internals and launch limits; the 25 serving internals and
 EXPERIMENTAL", the ones a caller is most likely to want promoted). `make test-runtime-api` fails on a name in a manifest header that is in neither file. Notable ones:
 - `omega_gpu_session_set_error` (library code names its failure stage through it).
 - `omega_gpu_session_on_close` (lets a library drop its resident kernels before the session closes; up to 8 hooks).
-- `omega_gpu_engine_test_reset_block`, `omega_gpu_engine_test_force_block`, `omega_gpu_engine_test_set_clock`: TEST ONLY. A blocked process must stay blocked because the GPU may still be running.
+- `omega_gpu_engine_test_reset_block`, `omega_gpu_engine_test_force_block`, `omega_gpu_engine_test_set_clock`: TEST ONLY. Reset clears only the engine owner; it cannot clear a session or direct-launcher latch. Production blocks stay set because the GPU may still be running.
 - Take or return a kernel-generator type, which is backend (ADR 0043): `omega_gpu_fp8_depth_for`, `omega_gpu_fp8_kernel_fits`, `omega_gpu_fp8gemm_kernel_fits`, `omega_gpu_bf16_kernel_fits`, `omega_gpu_tern_kernel_fits`, `omega_gpu_tcgemm_spec_for`, `omega_gpu_prefill_attn_encode`.
 - TEST ONLY (mutant and fault-injection setters in the decode-path headers): `omega_gpu_fp8_test_set_mutant`, `omega_gpu_fp8_test_set_no_fold`, `omega_gpu_fp8gemm_test_set_mutant`, `omega_gpu_bf16_test_set_mutant`, `omega_gpu_decode_attn_test_set_mutant`, `omega_gpu_router_test_set_mutant`, `omega_gpu_tern_test_set_mutant`, `omega_gpu_tcgemm_test_set_mutant`, `omega_gpu_prefill_attn_test_set_mutant`, `omega_gpu_prefill_attn_test_set_mirror_per_call`, `omega_gpu_prefill_attn_test_launch_ns`, `omega_gpu_moe_test_set_mutant`, `omega_gpu_moe_test_set_window_skew`, `omega_gpu_moe_test_a_row0_hits`, `omega_gpu_decode_graph_test_set_mutant`, `omega_gpu_decode_graph_test_set_barrier_none`, `omega_gpu_decode_graph_test_set_prefetch_red`, `omega_gpu_pf_gemm_test_set_mutant`, `omega_gpu_pf_quant_test_set_mutant`, `omega_gpu_pf_qgemm_test_set_mutant`, `omega_gpu_pf_router_test_set_mutant`, `omega_gpu_pf_combine_test_set_mutant`.
 - Random numbers and FFT (section 9.10): `omega_gpu_mathlibs_test_set_mutant` (TEST ONLY: selects a mutant of the Omega unit).

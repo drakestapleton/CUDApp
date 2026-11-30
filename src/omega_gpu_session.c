@@ -14,6 +14,7 @@
  */
 #include "omega_gpu_session.h"
 #include "omega_gpu_code_alloc.h"
+#include "omega_gpu_recovery.h"
 #include "cudapp_native.h"
 #include "omega_no_posix_session.h"
 #include "omega_gpu_fmt.h"
@@ -71,7 +72,6 @@ static OmegaGpuSession g_s;
 static bool g_open;
 static uint32_t g_target_sm;
 static uint64_t g_epoch = 1; /* changes only after confirmed device teardown */
-static uint32_t g_blocked;  /* latched (atomic) */
 static uint32_t g_locked;   /* session lock held (atomic) */
 static uint32_t g_cancel;   /* cancel requested (atomic) */
 static uint32_t g_spin_us;  /* omega_gpu_session_set_spin_us; 0 = poll_word only */
@@ -113,7 +113,7 @@ static int install(const OmegaGpuPlatform *p, const OmegaGpuPlatformCaps *caps) 
 }
 
 int omega_gpu_session_set_platform(const OmegaGpuPlatform *p, const OmegaGpuPlatformCaps *caps) {
-    if (ses(9, g_open ? 1u : 0u, LOAD(g_locked) ? 1u : 0u, LOAD(g_blocked) ? 1u : 0u, 0, 0, 0) != 0) return OMEGA_GPU_PLAT_REFUSED_BUSY;
+    if (ses(9, g_open ? 1u : 0u, LOAD(g_locked) ? 1u : 0u, omega_gpu_recovery_is_blocked() ? 1u : 0u, 0, 0, 0) != 0) return OMEGA_GPU_PLAT_REFUSED_BUSY;
     if (!p) { STORE(g_p, (const OmegaGpuPlatform *)0); return OMEGA_GPU_PLAT_OK; }
     return install(p, caps);
 }
@@ -206,7 +206,7 @@ void omega_gpu_session_unlock(void) {
     (void)p->unlock(p->ctx, OMEGA_GPU_SESSION_LOCK_ID);
 }
 bool omega_gpu_session_is_open(void) { return g_open; }
-int omega_gpu_session_is_blocked(void) { return LOAD(g_blocked) ? 1 : 0; }
+int omega_gpu_session_is_blocked(void) { return omega_gpu_recovery_is_blocked(); }
 int omega_gpu_session_set_spin_us(uint32_t us) {
     if (ses(2, us, 1000000u, 0, 0, 0, 0) != 0) return -1;
     STORE(g_spin_us, us);
@@ -274,7 +274,7 @@ static OmegaGpuMem g_xpb[XQ_MAX];
 
 /* Uncertain completion: the device may still touch any session buffer. Keep everything, refuse everything. */
 static void latch(const char *why) {
-    STORE(g_blocked, 1u);
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_SESSION); /* MUT:SESSION_GLOBAL_LATCH */
     for (uint32_t i = 0; i < XQ_MAX; i++) if (g_xpb[i].cpu) park(&g_xpb[i]);
     if (g_s.pb.cpu) park(&g_s.pb);
     if (g_s.cbank.cpu) park(&g_s.cbank);
@@ -294,7 +294,7 @@ static size_t page_up(size_t b) { b = (b + PAGE - 1) & ~(PAGE - 1); return b < P
 static int mem_alloc(uint32_t kind, uint32_t rights, size_t bytes, OmegaGpuMem *out) {
     const OmegaGpuPlatform *p = LOAD(g_p);
     memset(out, 0, sizeof *out);
-    if (!g_open || LOAD(g_blocked) || !p) { omega_gpu_session_set_error("alloc without open device"); return -1; }
+    if (!g_open || omega_gpu_recovery_is_blocked() || !p) { omega_gpu_session_set_error("alloc without open device"); return -1; }
     const size_t want = (size_t)ses(1, bytes, 0, 0, 0, 0, 0);
     OmegaGpuBufferDesc d = {.kind = kind, .rights = rights, .gpu_cache = OMEGA_GPU_CACHE_GPU_UNCACHED, .align = (uint32_t)PAGE, .bytes = want};
     OmegaCpuView cpu; OmegaGpuVa va; OmegaGpuBusAddr bus; /* the bus address never leaves this function */
@@ -335,7 +335,7 @@ void omega_gpu_session_free(OmegaGpuMem *m) {
     if (!m) return;
     if (m->cpu) {
         const OmegaGpuPlatform *p = LOAD(g_p);
-        uint64_t code = ses(7, LOAD(g_blocked) ? 1u : 0u, g_open ? 1u : 0u, p ? 1u : 0u, 0, 0, 0);
+        uint64_t code = ses(7, omega_gpu_recovery_is_blocked() ? 1u : 0u, g_open ? 1u : 0u, p ? 1u : 0u, 0, 0, 0);
         if (code == 0) {
             park(m); /* the device may still use it */
         } else if (code == 3) {
@@ -400,7 +400,7 @@ static void free_session_buffers(void) {
 
 OmegaGpuSession *omega_gpu_session_open(void) {
     const OmegaGpuPlatform *p = platform();
-    uint64_t code = ses(8, LOAD(g_blocked) ? 1u : 0u, LOAD(g_epoch), p ? 1u : 0u, g_open ? 1u : 0u, 0, 0);
+    uint64_t code = ses(8, omega_gpu_recovery_is_blocked() ? 1u : 0u, LOAD(g_epoch), p ? 1u : 0u, g_open ? 1u : 0u, 0, 0);
     if (code == 1) { omega_gpu_session_set_error("process latched"); return NULL; }
     if (code == 2) return &g_s;
     if (code == 3) { omega_gpu_session_set_error("device epoch exhausted"); return NULL; }
@@ -432,7 +432,7 @@ OmegaGpuSession *omega_gpu_session_open(void) {
             g_open = false;
             memset(&g_s.dev, 0, sizeof g_s.dev);
         } else {
-            STORE(g_blocked, 1u); /* preserve the device handle until recovery confirms teardown */
+            omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_SESSION); /* preserve the device handle until recovery confirms teardown */
         }
         omega_gpu_fmt(g_err, sizeof g_err, "session scratch alloc (%s)", keep);
         return NULL;
@@ -475,7 +475,7 @@ int omega_gpu_session_extra_queue(uint32_t i, OmegaGpuQueueHandle *out) {
     const OmegaGpuPlatform *p = platform();
     const uint32_t adm = out ? xq_admit(i) : 0u;
     if (adm == 0u) { omega_gpu_session_set_error("extra_queue: index outside 1..3"); return -1; }
-    if (LOAD(g_blocked) || !g_open || !p) { omega_gpu_session_set_error("extra_queue: device not open or latched"); return -1; }
+    if (omega_gpu_recovery_is_blocked() || !g_open || !p) { omega_gpu_session_set_error("extra_queue: device not open or latched"); return -1; }
     if (adm == 1u) { *out = g_xq[i - 1u]; return 0; }
     if (adm == 2u) { omega_gpu_session_set_error("extra_queue: open queues in order (1, then 2, ...)"); return -1; }
     if (mem_alloc(OMEGA_GPU_HANDLE_BUF_QUEUE, RIGHTS_RING, 0x10000, &g_xpb[i - 1u])) return -1;
@@ -502,9 +502,9 @@ int omega_gpu_session_on_close(void (*hook)(void)) { /* caller holds the lock (t
 void omega_gpu_session_close(void) {
     omega_gpu_session_lock();
     const OmegaGpuPlatform *p = LOAD(g_p);
-    if (g_open && !LOAD(g_blocked) && p) {
+    if (g_open && !omega_gpu_recovery_is_blocked() && p) {
         for (unsigned i = 0; i < g_nhooks; i++) g_hooks[i]();
-        if (!LOAD(g_blocked)) { /* a hook's launch may have latched: then nothing below runs */
+        if (!omega_gpu_recovery_is_blocked()) { /* a hook's launch may have latched: then nothing below runs */
             for (uint32_t i = XQ_MAX; i-- > 0;) { /* L136: extra queues first, then queue 0 */
                 if (g_xq[i].generation != 0u) (void)p->queue_close(p->ctx, g_xq[i]);
                 memset(&g_xq[i], 0, sizeof g_xq[i]);
@@ -520,7 +520,7 @@ void omega_gpu_session_close(void) {
                 g_open = false;
             } else {
                 fail_plat("close: device teardown fault (still latched)", rc);
-                STORE(g_blocked, 1u);
+                omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_SESSION);
             }
         }
     }
@@ -534,20 +534,27 @@ void omega_gpu_session_close(void) {
  * queues first) and with it every grid still running on them, then frees and unmaps every buffer, parked ones
  * included. Only after the close returned OK is the latch lifted; the next open starts a new device. */
 static uint32_t g_recoveries;
-static uint32_t g_module_latched; /* a module (the command lists) latched itself while the session stayed usable */
 
-void omega_gpu_session_note_module_latch(void) { STORE(g_module_latched, 1u); }
+void omega_gpu_session_note_module_latch(void) {
+    latch("module reported uncertain completion (latched)");
+}
 
 int omega_gpu_session_recover(void) {
     omega_gpu_session_lock();
     const OmegaGpuPlatform *p = LOAD(g_p);
     int rc = -1;
-    const int latched = LOAD(g_blocked) || LOAD(g_module_latched);
+    int teardown = 0;
+    const int latched = omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_SESSION);
     uint64_t code = ses(10, latched ? 1u : 0u, g_open ? 1u : 0u, p ? 1u : 0u, 0, 0, 0);
     if (code != 0) {
         omega_gpu_session_set_error(code == 1 ? "recover: latched but no device is open" : "recover: not latched (nothing to recover)");
         goto out;
     }
+    if (omega_gpu_recovery_begin_teardown(OMEGA_GPU_RECOVERY_SESSION) != OMEGA_GPU_RECOVERY_OK) {
+        omega_gpu_session_set_error("recover: another GPU submission or teardown is active (still latched)");
+        goto out;
+    }
+    teardown = 1;
     for (unsigned i = 0; i < g_nhooks; i++) g_hooks[i]();
     const int prc = p->device_close(p->ctx, g_s.dev);
     if (prc != OMEGA_GPU_PLAT_OK) { fail_plat("recover: the device close reported a teardown fault (still latched: the old grid may live on, exit the process)", prc); goto out; }
@@ -570,11 +577,11 @@ int omega_gpu_session_recover(void) {
     memset(&g_park, 0, sizeof g_park);
     BUMP(g_recoveries, 1u);
     advance_device_epoch();
-    STORE(g_module_latched, 0u);
-    STORE(g_blocked, 0u);
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_SESSION);
     omega_gpu_session_set_error("");
     rc = 0;
 out:
+    if (teardown) omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
     omega_gpu_session_unlock();
     return rc;
 }
@@ -750,8 +757,8 @@ static int session_wait(const OmegaGpuPlatform *p, uint64_t off, uint32_t want, 
 
 int omega_gpu_session_launch(const OmegaGpuLaunch *L, uint64_t *elapsed_ns, uint32_t *marker_out) {
     const OmegaGpuPlatform *p = LOAD(g_p);
-    if (!g_open || LOAD(g_blocked) || !p) {
-        omega_gpu_session_set_error(LOAD(g_blocked) ? "process latched" : "launch without open device"); return -1;
+    if (!g_open || omega_gpu_recovery_is_blocked() || !p) {
+        omega_gpu_session_set_error(omega_gpu_recovery_is_blocked() ? "process latched" : "launch without open device"); return -1;
     }
     /* timeout_ms 0 is refused (CudaAuditFable F15): it would submit and then latch the process after one poll. */
     if (!L || !L->args || L->n_args == 0 || L->n_args > OMEGA_GPU_SESSION_MAX_ARGS || L->threads_x == 0 || L->grid_x == 0 || L->grid_y == 0 ||
@@ -847,15 +854,23 @@ int omega_gpu_session_launch(const OmegaGpuLaunch *L, uint64_t *elapsed_ns, uint
         return -1; /* refused before ringing the doorbell */
     }
 #endif
+    const int admission = omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION);
+    if (admission != OMEGA_GPU_RECOVERY_OK) {
+        omega_gpu_session_set_error(admission == OMEGA_GPU_RECOVERY_BLOCKED ?
+                                    "process latched" : "another GPU submission is active");
+        return -1;
+    }
     rc = p->queue_submit(p->ctx, g_s.queue, pb, (uint32_t)n);
     if (rc == OMEGA_GPU_PLAT_REFUSED_BUSY) {
         /* an earlier submission is unretired, so its completion is uncertain (a command list that timed out queues
          * this launch on purpose): nothing new was written to the ring, latch like a marker timeout */
         latch("submit refused: an earlier submission is still in flight (latched)");
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         return -1;
     }
     if (rc != OMEGA_GPU_PLAT_OK) {
         fail_plat("submit_methods", rc); /* contract: a refused submit rang no doorbell, nothing is in flight */
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         return -1;
     }
     int w = session_wait(p, 0, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, L->timeout_ms, spin_us, t0, deadline_ns);
@@ -865,9 +880,11 @@ int omega_gpu_session_launch(const OmegaGpuLaunch *L, uint64_t *elapsed_ns, uint
         if (w == WAIT_CANCELLED) {
             (void)take_cancel();
             latch("launch cancelled after submit (completion uncertain, latched)");
+            omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
             return OMEGA_GPU_SESSION_CANCELLED;
         }
         latch(w == WAIT_TIMED_OUT ? "marker wait timed out (latched)" : "marker poll refused (latched)");
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         return -1;
     }
     (void)p->sync_gpu_to_cpu(p->ctx, g_s.marker.handle, 0, 0x20);
@@ -875,6 +892,7 @@ int omega_gpu_session_launch(const OmegaGpuLaunch *L, uint64_t *elapsed_ns, uint
     else (void)p->sync_gpu_to_cpu(p->ctx, g_s.qmd.handle, 0x2000, 4);
     uint64_t t1 = p->time_now_ns(p->ctx);
     (void)p->queue_retire(p->ctx, g_s.queue); /* both releases landed: the GPFIFO entry is consumed */
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
     if (*hsem != (ampere ? 1u : OMEGA_BW_SEMAPHORE_INTERMEDIATE_DONE)) { omega_gpu_session_set_error("intermediate semaphore not DONE"); return -1; }
     if (elapsed_ns) *elapsed_ns += t1 - t0;
     if (marker_out) *marker_out = *hmarker;

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Omega GPU Engine mutation sweep, a thin adapter over tools/mutation_runner.sh.
-# For each rule marked MUT:<name> in src/omega_gpu_engine.c the runner copies the
+# For each rule marked MUT:<name> in src/omega_gpu_engine.c or the shared recovery coordinator the runner copies the
 # needed files to a scratch directory, breaks that one protection, rebuilds
 # tests/test_omega_gpu_engine.c there and requires it to FAIL. A mutant that does
 # not apply, does not build or is not caught fails the sweep (exit nonzero).
@@ -20,12 +20,14 @@ cd "$(dirname "$0")/.." || exit 2
 unset ONLY
 
 FILE=src/omega_gpu_engine.c
-BUILD_OM='gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o .gpu_engine_t tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/cudapp_om_eng.c'
+BUILD_OM='gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o .gpu_engine_t tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/omega_gpu_recovery.c src/cudapp_om_eng.c'
 BUILD_C="$BUILD_OM -DCUDAPP_MIGRATION_PENDING_C_ENGINE"
-COPY="src/omega_gpu_engine.c src/omega_gpu_engine.h src/omega_eng_dec.h src/cudapp_om_eng.c src/omega_fixture_rest.h tests/test_omega_gpu_engine.c"
+COPY="src/omega_gpu_engine.c src/omega_gpu_engine.h src/omega_gpu_recovery.c src/omega_gpu_recovery.h src/omega_eng_dec.h src/cudapp_om_eng.c src/omega_fixture_rest.h tests/test_omega_gpu_engine.c"
 # name|file|sed expression (applied only to the line carrying MUT:<name>).
 # In an expression, & in the replacement is written \& .
 ROWS="VALIDATE_SKIPPED|$FILE|s/if (!job || !job_valid(job))/if (0 \\&\\& (!job || !job_valid(job)))/
+RECOVERY_ADMISSION_HELD|src/omega_gpu_recovery.c|s/return OMEGA_GPU_RECOVERY_OK;/STORE(g_active, 0u); return OMEGA_GPU_RECOVERY_OK;/
+RECOVERY_OWNER_ACK|src/omega_gpu_recovery.c|s/g_latched\[owner\]/g_latched[OMEGA_GPU_RECOVERY_ENGINE]/
 VALID_PROGRAM|$FILE|s/return 0;/(void)0;/
 VALID_LAYOUT|$FILE|s/return 0;/(void)0;/
 VALID_COUNT_ZERO|$FILE|s/return 0;/(void)0;/
@@ -69,7 +71,7 @@ UNCERTAIN_FREES_RELEASE|$FILE|s/return uncertain(\\(.*\\));/{ (void)uncertain(\\
 BARRIER_SKIPPED|$FILE|s/rc = timed_call(.*\$/rc = 0;/
 BARRIER_RESULT_IGNORED|$FILE|s/if (rc != 0) {/if (0 \\&\\& rc != 0) {/
 RETAINED_FLAG_NOT_SET|$FILE|s/result->retained = 1;/(void)0;/
-NO_BLOCK|$FILE|s/atomic_store(&g_blocked, 1);/(void)0;/
+NO_BLOCK|$FILE|s/omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);/(void)0;/
 WAITED_NOT_A_DIFFERENCE|$FILE|s/t1 >= t0 ? t1 - t0 : 0u;/t1 >= t0 ? t1 : 0u;/
 POISON_INDEX_FIXED|$FILE|s/w == job->poison\\[i\\]/w == job->poison[0]/
 UNCHANGED_COUNT_SATURATES|$FILE|s/unchanged++;/unchanged = 1u;/
@@ -81,7 +83,7 @@ OM_FREE_UNALLOCATED|$FILE|s/if (!run->allocated\\[role\\]) continue;/(void)0;/
 OM_FREE_SKIPPED|$FILE|s/rc = b->free_buf(b->ctx, role);/rc = 0;/
 OM_CLOSE_SKIPPED|$FILE|s/rc = b->close(b->ctx);/rc = 0;/
 OM_RETAINED_NOT_SET|$FILE|s/result->retained = 1;/(void)0;/
-OM_NO_BLOCK|$FILE|s/atomic_store(&g_blocked, 1);/(void)0;/
+OM_NO_BLOCK|$FILE|s/omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);/(void)0;/
 OM_UNWIND_SKIPPED|$FILE|s/return leave_om(b, run, result);/return ((void)run, result->failure);/
 OM_POISON_INDEX_FIXED|$FILE|s/job->poison\\[i\\]/job->poison[0]/
 OM_WAITED_NOT_A_DIFFERENCE|$FILE|s/in\\[1\\] = t0;/in[1] = ((void)t0, 0);/

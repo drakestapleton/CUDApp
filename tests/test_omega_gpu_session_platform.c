@@ -18,6 +18,7 @@
  * the bounded formatter matches snprintf and never writes past its cap.
  */
 #include "omega_gpu_session.h"
+#include "omega_gpu_recovery.h"
 #include "omega_gpu_matmul_api.h"
 #include "omega_gpu_wait.h"
 #include "omega_gpu_fmt.h"
@@ -513,11 +514,15 @@ static void c_timeout_recover(void) {
     EXPECT(omega_gpu_session_alloc(4096, &user) == 0);
     fk.mode = MODE_HANG;
     EXPECT(omega_gpu_session_launch(&L, NULL, NULL) == -1 && omega_gpu_session_is_blocked());
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_ENGINE) == OMEGA_GPU_RECOVERY_BLOCKED);
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_BLOCKED);
     omega_gpu_session_free(&user); /* parked */
     omega_gpu_session_unlock();
     EXPECT(omega_gpu_session_recoveries() == 0);
     EXPECT(omega_gpu_session_recover() == 0);
     EXPECT(!omega_gpu_session_is_blocked() && omega_gpu_session_recoveries() == 1);
+    EXPECT(omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) == OMEGA_GPU_RECOVERY_OK);
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
     EXPECT(fk.dev_closes == 1 && fk.frees == 0 && fk.t.nlive == 0); /* the platform close released all of it */
     OmegaGpuParkStats ps; omega_gpu_session_parked(&ps);
     EXPECT(ps.buffers == 0 && ps.bytes == 0);
@@ -552,7 +557,7 @@ static void c_recover_teardown_fault(void) {
     omega_gpu_session_unlock();
 }
 
-/* C5: a module latch (the command lists after a timeout whose check launch completed) is recoverable too */
+/* C5: a session-backed module latch is recoverable too. */
 static void c_recover_module_latch(void) {
     fk_reset();
     EXPECT(install() == 0);
@@ -560,9 +565,24 @@ static void c_recover_module_latch(void) {
     EXPECT(omega_gpu_session_open() != NULL);
     omega_gpu_session_unlock();
     omega_gpu_session_note_module_latch();
-    EXPECT(!omega_gpu_session_is_blocked()); /* other APIs keep working */
+    EXPECT(omega_gpu_session_is_blocked()); /* command-list uncertainty blocks every runtime family */
     EXPECT(omega_gpu_session_recover() == 0 && fk.dev_closes == 1 && omega_gpu_session_recoveries() == 1);
     EXPECT(omega_gpu_session_recover() == -1); /* lifted */
+}
+
+static void c_recover_preserves_other_owner(void) {
+    fk_reset();
+    EXPECT(install() == 0);
+    omega_gpu_session_lock();
+    EXPECT(omega_gpu_session_open() != NULL);
+    omega_gpu_session_unlock();
+    omega_gpu_session_note_module_latch();
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);
+    EXPECT(omega_gpu_session_recover() == 0);
+    EXPECT(!omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_SESSION));
+    EXPECT(omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_ENGINE));
+    EXPECT(omega_gpu_session_is_blocked());
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_ENGINE);
 }
 
 static void c_stale_after_reopen(void) {
@@ -804,6 +824,7 @@ static const Case CASES[] = {
     {"DEADLINE_OVERFLOW_REFUSED_BEFORE_SUBMIT", c_deadline_overflow_before_submit},
     {"RECOVER_TEARDOWN_FAULT_STAYS_LATCHED", c_recover_teardown_fault},
     {"RECOVER_MODULE_LATCH", c_recover_module_latch},
+    {"RECOVER_PRESERVES_OTHER_OWNER_LATCH", c_recover_preserves_other_owner},
     {"STALE_HANDLE_REFUSED_AFTER_CLOSE_REOPEN", c_stale_after_reopen},
     {"SERVING_RESERVATION_REFUSES_WITHOUT_ALLOC", c_reservation_refusal},
     {"MATMUL_CODE_BUFFER_ENCODED_IN_PLACE", c_matmul_code_buffer},

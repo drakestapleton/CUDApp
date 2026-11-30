@@ -15,7 +15,7 @@
  */
 #define OMEGA_RUNTIME_API_VERSION_MAJOR 0
 #define OMEGA_RUNTIME_API_VERSION_MINOR 18
-#define OMEGA_RUNTIME_API_VERSION_PATCH 0
+#define OMEGA_RUNTIME_API_VERSION_PATCH 1
 /* One number for #if comparisons: (MAJOR << 16) | MINOR. PATCH is left out: it never changes the surface. */
 #define OMEGA_RUNTIME_API_VERSION ((OMEGA_RUNTIME_API_VERSION_MAJOR << 16) | OMEGA_RUNTIME_API_VERSION_MINOR)
 /* OMEGA_RUNTIME_API_VERSION of the library that was linked (added in 0.14.0). A program compares it with the

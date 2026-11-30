@@ -6,6 +6,7 @@
 #include "omega_blackwell_encoder.h"
 #include "omega_blackwell_engine.h"
 #include "omega_gpu_engine.h"
+#include "omega_gpu_recovery.h"
 #include "m16_native.h"
 #include "omega_gpu_wait.h"
 #include "cpu_barrier.h"
@@ -63,6 +64,7 @@ int omega_blackwell_execute_vector(const OmegaVectorSpec *spec,
                                   uint32_t *h_c_out,
                                   OmegaBlackwellVectorExecution *exec_info) {
     if (bw_refuse_non_aarch64() != 0) return -1;
+    if (omega_gpu_recovery_is_blocked()) { errno = EBUSY; return -1; }
     if (!spec || !real || !h_a || !h_b || !h_c_out) return -1;
     uint32_t n = spec->element_count;
     if (n == 0) return -1;
@@ -179,8 +181,13 @@ static int bw_wait_one(const char *site, const char *what, volatile uint32_t *w,
                        volatile uint32_t *m2, uint32_t m2want) {
     omega_gpu_wait_cfg_t cfg;
     memset(&cfg, 0, sizeof(cfg));
+#ifdef OMEGA_BLACKWELL_HOST_SIMULATOR
+    cfg.progress_timeout_ms = 1;
+    cfg.total_timeout_ms = 10;
+#else
     cfg.progress_timeout_ms = 5000;
     cfg.total_timeout_ms = 600000;
+#endif
     cfg.marker2 = m2;
     cfg.marker2_want = m2want;
     omega_gpu_wait_report_t r;
@@ -194,6 +201,18 @@ static int bw_wait_one(const char *site, const char *what, volatile uint32_t *w,
     return -1;
 }
 
+/* The driver close is the direct launcher's teardown acknowledgement. Keep the
+ * process blocked when it fails; a successful close destroys this client's
+ * channel and mappings before admission is reopened. */
+static int bw_close_uncertain(M16NativeContext *ctx) {
+    int rc;
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_DIRECT);
+    rc = m16_native_close(ctx);
+    if (rc == 0) omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_DIRECT);
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
+    return -1;
+}
+
 int omega_blackwell_execute_matmul(const OmegaMatMulSpec *spec,
                                   const OmegaBlackwellKernel *kernel,
                                   const uint32_t *h_a,
@@ -201,6 +220,7 @@ int omega_blackwell_execute_matmul(const OmegaMatMulSpec *spec,
                                   uint32_t *h_c_out,
                                   OmegaBlackwellMatMulExecution *exec_info) {
     if (bw_refuse_non_aarch64() != 0) return -1;
+    if (omega_gpu_recovery_is_blocked()) { errno = EBUSY; return -1; }
     {
         int ptrs = spec && kernel && h_a && h_b && h_c_out;
         int code = kernel && kernel->code && kernel->code_size != 0;
@@ -410,13 +430,23 @@ int omega_blackwell_execute_matmul(const OmegaMatMulSpec *spec,
 
     /* Submit methods to hardware GPFIFO ring */
     uint64_t t_start = current_time_ns();
-    if (m16_native_submit_methods(&ctx, pb, pb_len) != 0) { m16_native_close(&ctx); return -1; }
+    if (omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) != OMEGA_GPU_RECOVERY_OK) {
+        (void)m16_native_close(&ctx);
+        return -1;
+    }
+    if (m16_native_submit_methods(&ctx, pb, pb_len) != 0) {
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
+        (void)m16_native_close(&ctx);
+        return -1;
+    }
 
     /* Wait for hardware completion marker */
     /* CHIPWAIT-2: marker with marker2 required (C3: the second release lands only after the L2 flush). */
-    if (bw_wait_one(__func__, "marker", hmarker, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, hmarker2, OMEGA_BW_MARKER2_PAYLOAD) != 0) { m16_native_close(&ctx); return -1; }
+    if (bw_wait_one(__func__, "marker", hmarker, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, hmarker2, OMEGA_BW_MARKER2_PAYLOAD) != 0)
+        return bw_close_uncertain(&ctx);
     nvrm_cpu_barrier();
     uint64_t t_end = current_time_ns();
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
 
     /* Validate intermediate semaphore updated to 6 */
     if (*hsem != OMEGA_BW_SEMAPHORE_INTERMEDIATE_DONE) { m16_native_close(&ctx); return -1; }
@@ -462,6 +492,7 @@ int omega_blackwell_execute_matmul_tensor(const OmegaMatMulSpec *spec,
                                          float *out_max_abs_err,
                                          float *out_max_rel_err) {
     if (bw_refuse_non_aarch64() != 0) return -1;
+    if (omega_gpu_recovery_is_blocked()) { errno = EBUSY; return -1; }
     {
         int ptrs = spec && kernel && h_a && h_b && h_c_out;
         int code = kernel && kernel->code && kernel->code_size != 0;
@@ -661,12 +692,22 @@ int omega_blackwell_execute_matmul_tensor(const OmegaMatMulSpec *spec,
     pb[pb_len++] = 0x1 | (1u << 20);
 
     uint64_t t_start = current_time_ns();
-    if (m16_native_submit_methods(&ctx, pb, pb_len) != 0) { m16_native_close(&ctx); return -1; }
+    if (omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_DIRECT) != OMEGA_GPU_RECOVERY_OK) {
+        (void)m16_native_close(&ctx);
+        return -1;
+    }
+    if (m16_native_submit_methods(&ctx, pb, pb_len) != 0) {
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
+        (void)m16_native_close(&ctx);
+        return -1;
+    }
 
     /* CHIPWAIT-2: marker with marker2 required (C3: the second release lands only after the L2 flush). */
-    if (bw_wait_one(__func__, "marker", hmarker, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, hmarker2, OMEGA_BW_MARKER2_PAYLOAD) != 0) { m16_native_close(&ctx); return -1; }
+    if (bw_wait_one(__func__, "marker", hmarker, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, hmarker2, OMEGA_BW_MARKER2_PAYLOAD) != 0)
+        return bw_close_uncertain(&ctx);
     nvrm_cpu_barrier();
     uint64_t t_end = current_time_ns();
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_DIRECT);
 
     if (*hsem != OMEGA_BW_SEMAPHORE_INTERMEDIATE_DONE) { m16_native_close(&ctx); return -1; }
 

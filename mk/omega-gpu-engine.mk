@@ -19,15 +19,15 @@
 #   test-gpu-engine-freestanding     the engine contract test and the platform contract test linked against
 #                                    those freestanding objects (host runner, opens no device)
 .PHONY: test-gpu-engine-compile test-gpu-engine test-gpu-engine-mutants test-gpu-engine-backend-compile test-gpu-engine-prod-build test-gpu-engine-sim test-gpu-engine-backend-mutants test-gpu-engine-gb10-compile gpu-engine-freestanding test-gpu-engine-freestanding test-mutation-runner-json
-build/test_omega_gpu_engine_compile: tests/test_omega_gpu_engine_compile.c src/omega_gpu_engine.c src/omega_gpu_engine.h src/cudapp_om_eng.c src/omega_eng_dec.h
+build/test_omega_gpu_engine_compile: tests/test_omega_gpu_engine_compile.c src/omega_gpu_engine.c src/omega_gpu_engine.h src/omega_gpu_recovery.c src/omega_gpu_recovery.h src/cudapp_om_eng.c src/omega_eng_dec.h
 	@mkdir -p build
-	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o $@ tests/test_omega_gpu_engine_compile.c src/omega_gpu_engine.c src/cudapp_om_eng.c
+	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o $@ tests/test_omega_gpu_engine_compile.c src/omega_gpu_engine.c src/omega_gpu_recovery.c src/cudapp_om_eng.c
 test-gpu-engine-compile: build/test_omega_gpu_engine_compile
 	./build/test_omega_gpu_engine_compile
 
-build/test_omega_gpu_engine: tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/omega_gpu_engine.h src/cudapp_om_eng.c src/omega_eng_dec.h
+build/test_omega_gpu_engine: tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/omega_gpu_engine.h src/omega_gpu_recovery.c src/omega_gpu_recovery.h src/cudapp_om_eng.c src/omega_eng_dec.h
 	@mkdir -p build
-	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o $@ tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/cudapp_om_eng.c
+	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -o $@ tests/test_omega_gpu_engine.c src/omega_gpu_engine.c src/omega_gpu_recovery.c src/cudapp_om_eng.c
 test-gpu-engine: build/test_omega_gpu_engine
 	./build/test_omega_gpu_engine
 
@@ -58,7 +58,7 @@ test-gpu-engine-prod-build:
 # three core files the vector builder needs) with tests/fake_m16_native.c in place of the physics
 # m16_native.c and nvrm.c. Opens no device. OMEGA_BLACKWELL_HOST_SIMULATOR opts this
 # binary into the fake driver. The production library build does not set it.
-GPU_ENGINE_SIM_SRCS = src/omega_blackwell_submit.c src/omega_blackwell_engine.c src/omega_gpu_engine.c \
+GPU_ENGINE_SIM_SRCS = src/omega_blackwell_submit.c src/omega_blackwell_engine.c src/omega_gpu_engine.c src/omega_gpu_recovery.c \
 	src/omega_blackwell_matmul.c src/omega_blackwell_codegen.c src/omega_gpu_om_ir.c $(CUDAPP_BINDING_SRCS) src/omega_blackwell_encoder.c \
 	src/omega_blackwell_qmd.c src/omega_blackwell_realize.c src/omega_vector.c \
 	src/omega_core.c src/omega_canonical.c src/sha256.c
@@ -93,7 +93,7 @@ test-gpu-engine-gb10-compile: build/test_omega_gpu_engine_gb10.o
 # Measurement (sc#277): driver allocations and frees made by the REAL session + matmul + attention
 # APIs while serving a Qwen3-4B-shaped sequence, against the simulated driver. Host only, no device.
 # Prints MEASURE lines; asserts only bookkeeping. Links no physics C sources, only its headers.
-GPU_SERVE_ALLOC_SRCS = src/omega_gpu_session.c src/omega_gpu_platform.c src/omega_gpu_platform_linux.c om/platform-linux/gen/link/plat_fx_effects.c om/platform-linux/gen/link/plat_fx_wait.c src/omega_gpu_mem_reserve.c src/omega_gpu_fmt.c src/omega_gpu_matmul_api.c src/omega_gpu_attention_api.c src/omega_gpu_serving.c \
+GPU_SERVE_ALLOC_SRCS = src/omega_gpu_session.c src/omega_gpu_recovery.c src/omega_gpu_platform.c src/omega_gpu_platform_linux.c om/platform-linux/gen/link/plat_fx_effects.c om/platform-linux/gen/link/plat_fx_wait.c src/omega_gpu_mem_reserve.c src/omega_gpu_fmt.c src/omega_gpu_matmul_api.c src/omega_gpu_attention_api.c src/omega_gpu_serving.c \
 	src/omega_gpu_wait.c src/omega_blackwell_codegen.c src/omega_gpu_om_ir.c $(CUDAPP_BINDING_SRCS) src/omega_blackwell_encoder.c src/omega_blackwell_qmd.c \
 	src/omega_blackwell_matmul.c src/omega_ampere_qmd.c src/sha256.c
 build/gpu_serving_alloc_count_test: tests/gpu_serving_alloc_count_test.c tests/fake_m16_native.c tests/fake_m16_native.h $(GPU_SERVE_ALLOC_SRCS)
@@ -140,11 +140,11 @@ GPU_FS_CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin
 # bounded wait join the link. Their machine comes from an installed OmegaGpuPlatform; the Linux reference
 # (src/omega_gpu_platform_linux.c) is deliberately NOT in this list. Still outside it: the elementwise API, the
 # numeric launchers, the vector executor, the resident runtime (docs/numeric/OMEGA_GPU_NATIVE_BOUNDARY.md).
-GPU_FS_SRCS = src/omega_gpu_engine.c src/omega_gpu_platform.c src/omega_blackwell_encoder.c src/omega_blackwell_codegen.c \
+GPU_FS_SRCS = src/omega_gpu_engine.c src/omega_gpu_recovery.c src/omega_gpu_platform.c src/omega_blackwell_encoder.c src/omega_blackwell_codegen.c \
 	src/omega_blackwell_matmul.c src/omega_blackwell_qmd.c src/omega_blackwell_realize.c src/sha256.c \
 	src/omega_gpu_session.c src/omega_gpu_fmt.c src/omega_gpu_matmul_api.c src/omega_gpu_attention_api.c \
 	src/omega_gpu_serving.c src/omega_gpu_wait.c src/omega_gpu_om_ir.c $(CUDAPP_FS_BINDING)
-GPU_FS_HDRS = src/omega_gpu_engine.h src/omega_gpu_platform.h src/omega_blackwell_codegen.h src/omega_blackwell_matmul.h \
+GPU_FS_HDRS = src/omega_gpu_engine.h src/omega_gpu_recovery.h src/omega_gpu_platform.h src/omega_blackwell_codegen.h src/omega_blackwell_matmul.h \
 	src/omega_gpu_session.h src/omega_gpu_fmt.h src/omega_gpu_matmul_api.h src/omega_gpu_attention_api.h \
 	src/omega_gpu_serving.h src/omega_gpu_wait.h src/cudapp_native.h src/omega_api_plan.h src/omega_host_policy.h src/omega_gpu_apiviews.h src/omega_no_posix_session.h \
 	src/omega_fixture_verify.h
@@ -174,10 +174,10 @@ test-no-posix-session: $(GPU_NO_POSIX_OBJS)
 test-no-posix-bf16: $(GPU_NO_POSIX_OBJS)
 	python3 tests/no_posix_bf16.py
 
-build/test_omega_gpu_engine_freestanding: tests/test_omega_gpu_engine.c $(GPU_FS_DIR)/omega_gpu_engine.o src/omega_gpu_engine.h
+build/test_omega_gpu_engine_freestanding: tests/test_omega_gpu_engine.c $(GPU_FS_DIR)/omega_gpu_engine.o $(GPU_FS_DIR)/omega_gpu_recovery.o src/omega_gpu_engine.h src/omega_gpu_recovery.h
 	@mkdir -p build
 	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -DOMEGA_NUMERIC_CPU_ONLY -DOMEGA_GPU_NO_POSIX \
-		-o $@ tests/test_omega_gpu_engine.c $(GPU_FS_DIR)/omega_gpu_engine.o
+		-o $@ tests/test_omega_gpu_engine.c $(GPU_FS_DIR)/omega_gpu_engine.o $(GPU_FS_DIR)/omega_gpu_recovery.o
 build/test_omega_gpu_platform: tests/test_omega_gpu_platform.c $(GPU_FS_DIR)/omega_gpu_platform.o src/omega_gpu_platform.h
 	@mkdir -p build
 	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc -o $@ tests/test_omega_gpu_platform.c $(GPU_FS_DIR)/omega_gpu_platform.o
@@ -279,7 +279,7 @@ build/test_omega_gpu_native_runtime: tests/test_omega_gpu_session_platform.c tes
 		-o $@ tests/test_omega_gpu_session_platform.c $(GPU_FS_LINK) $(GPU_NATIVE_RUNTIME_SRCS) -lpthread -lm
 test-gpu-native-runtime: build/test_omega_gpu_native_runtime test-gpu-fs-view-provider-control
 	./build/test_omega_gpu_native_runtime
-GPU_LINUX_REF_SRCS = src/omega_gpu_session.c src/omega_gpu_platform.c src/omega_gpu_platform_linux.c om/platform-linux/gen/link/plat_fx_effects.c om/platform-linux/gen/link/plat_fx_wait.c src/omega_gpu_mem_reserve.c src/omega_gpu_fmt.c src/omega_blackwell_qmd.c src/omega_ampere_qmd.c $(CUDAPP_FS_BINDING)
+GPU_LINUX_REF_SRCS = src/omega_gpu_session.c src/omega_gpu_recovery.c src/omega_gpu_platform.c src/omega_gpu_platform_linux.c om/platform-linux/gen/link/plat_fx_effects.c om/platform-linux/gen/link/plat_fx_wait.c src/omega_gpu_mem_reserve.c src/omega_gpu_fmt.c src/omega_blackwell_qmd.c src/omega_ampere_qmd.c $(CUDAPP_FS_BINDING)
 # omega #459: the command list over the reference (near-full ring with the #457 L2 invalidate prefix pending) needs the
 # cached allocation, the command list and the codegen behind its nop kernel.
 GPU_LINUX_REF_CMDLIST_SRCS = src/omega_gpu_mem_cached.c src/omega_gpu_cmdlist.c src/omega_blackwell_codegen.c src/omega_gpu_om_ir.c $(CUDAPP_HOST_BINDING) src/omega_blackwell_encoder.c \
@@ -318,7 +318,7 @@ GPU_AIEN_INC = -I$(PHYSICS_DIR)/third_party/aien-gpu-abi1
 # AArch64: the effects through native/aiengpu/effects.om (src/cudapp_aiengpu_effects.c, regenerated by
 # native/aiengpu/units.sh); elsewhere the C system calls (CUDAPP_MIGRATION_PENDING_C_PLATFORM_AIEN_EFFECTS=1 by default).
 GPU_AIEN_EFFECTS_SRCS = $(if $(filter aarch64,$(CUDAPP_HOST_ARCH)),src/cudapp_aiengpu_effects.c)
-GPU_AIEN_OTHER_SRCS = src/omega_gpu_platform.c src/omega_gpu_mem_reserve.c src/omega_gpu_session.c \
+GPU_AIEN_OTHER_SRCS = src/omega_gpu_platform.c src/omega_gpu_mem_reserve.c src/omega_gpu_session.c src/omega_gpu_recovery.c \
 	src/omega_gpu_platform_linux.c om/platform-linux/gen/link/plat_fx_effects.c om/platform-linux/gen/link/plat_fx_wait.c src/omega_gpu_fmt.c src/omega_blackwell_qmd.c src/omega_ampere_qmd.c src/omega_gpu_chip.c \
 	$(PHYSICS_DIR)/m16/m16_native.c $(PHYSICS_DIR)/nvrm/nvrm.c $(GPU_AIEN_EFFECTS_SRCS)
 # The platform uses nvrm.c only for its pure encoders (nvrm_mthd, nvrm_gp_entry) and never opens the RM, so nvrm.c takes

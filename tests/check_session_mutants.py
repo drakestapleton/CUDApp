@@ -31,13 +31,14 @@ mutants = [
     ('latch-generation', 'cmdlist_book', [('and add get a 1 1 WMASK', 'get a 1', 1)]),
     ('ignore-cancel', 'shell', [('if (LOAD(g_cancel)) return WAIT_CANCELLED;', ';', 3)]),
     ('no-latch-on-timeout', 'shell', [('latch(w == WAIT_TIMED_OUT', 'omega_gpu_session_set_error(w == WAIT_TIMED_OUT', 1)]),
+    ('no-global-latch-on-timeout', 'shell', [('omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_SESSION); /* MUT:SESSION_GLOBAL_LATCH */', '(void)0; /* MUT:SESSION_GLOBAL_LATCH */', 1)]),
     ('stale-not-counted', 'shell', [('else { BUMP(g_stats.stale_refusals, 1u); fail_plat("dma_free", rc); }', 'else {}', 1)]),
     ('marker-not-polled', 'shell', [('RIGHTS_MARKER, PAGE', 'RIGHTS_DATA, PAGE', 1)]),
-    ('close-while-latched', 'shell', [('if (g_open && !LOAD(g_blocked) && p) {', 'if (g_open && p) {', 1), ('if (!LOAD(g_blocked)) { /* a hook', 'if (1) { /* a hook', 1)]),
-    ('recover-keeps-latch', 'shell', [('STORE(g_blocked, 0u);', ';', 1)]),
+    ('close-while-latched', 'shell', [('if (g_open && !omega_gpu_recovery_is_blocked() && p) {', 'if (g_open && p) {', 1), ('if (!omega_gpu_recovery_is_blocked()) { /* a hook', 'if (1) { /* a hook', 1)]),
+    ('recover-keeps-latch', 'shell', [('omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_SESSION);', ';', 1)]),
     ('recover-without-close', 'shell', [('const int prc = p->device_close(p->ctx, g_s.dev);', 'const int prc = OMEGA_GPU_PLAT_OK;', 1)]),
     ('recover-ignores-teardown-fault', 'shell', [('if (prc != OMEGA_GPU_PLAT_OK) {', 'if (0) {', 1)]),
-    ('recover-ignores-module-latch', 'shell', [('const int latched = LOAD(g_blocked) || LOAD(g_module_latched);', 'const int latched = LOAD(g_blocked);', 1)]),
+    ('recover-ignores-owner-latch', 'shell', [('const int latched = omega_gpu_recovery_owner_is_blocked(OMEGA_GPU_RECOVERY_SESSION);', 'const int latched = 0;', 1)]),
 ]
 
 def exercise(directory, unit=None, changed=None):

@@ -20,6 +20,7 @@
  * tools/gpu_engine_mutations.sh breaks one at a time.
  */
 #include "omega_gpu_engine.h"
+#include "omega_gpu_recovery.h"
 #if defined(CUDAPP_MIGRATION_PENDING_C_ENGINE)
 #define ENG_C_PART 1
 #endif
@@ -100,7 +101,6 @@ static const char *const STEP_NAMES[OMEGA_GPU_ENGINE_STEP_COUNT] = {
 };
 
 static _Atomic(const OmegaGpuBackend *) g_backend;
-static atomic_int g_blocked;
 static uint64_t (*g_clock)(void); /* installed clock; NULL means CLOCK_MONOTONIC on the host, none when freestanding */
 
 const char *omega_gpu_engine_failure_name(int failure)
@@ -134,17 +134,17 @@ void omega_gpu_engine_set_backend(const OmegaGpuBackend *backend)
 
 int omega_gpu_engine_is_blocked(void)
 {
-    return atomic_load(&g_blocked) ? 1 : 0;
+    return omega_gpu_recovery_is_blocked();
 }
 
 void omega_gpu_engine_test_reset_block(void)
 {
-    atomic_store(&g_blocked, 0);
+    omega_gpu_recovery_acknowledge(OMEGA_GPU_RECOVERY_ENGINE);
 }
 
 void omega_gpu_engine_test_force_block(void)
 {
-    atomic_store(&g_blocked, 1);
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);
 }
 
 void omega_gpu_engine_set_clock(uint64_t (*now_ms)(void))
@@ -209,7 +209,26 @@ static int job_valid(const OmegaGpuJob *job)
 typedef struct {
     int opened;
     int allocated[OMEGA_GPU_BUF_ROLE_COUNT];
+    int admitted;
 } Run;
+
+static void release_submission(Run *run)
+{
+    if (run && run->admitted) {
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_ENGINE);
+        run->admitted = 0;
+    }
+}
+
+static int internal_uncertain(Run *run, OmegaGpuResult *result, int step)
+{
+    result->failure = OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    result->failed_step = step;
+    result->retained = 1;
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE);
+    release_submission(run);
+    return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+}
 
 /* Failure before any backend call: nothing to capture, nothing to clean. */
 static int stop(OmegaGpuResult *result, int failure, int step)
@@ -254,11 +273,12 @@ static void cleanup_fault(const OmegaGpuBackend *b, OmegaGpuResult *result, int 
 
 /* Frees every allocated buffer (reverse of allocation order), then closes the
  * device. A failing call does not stop the rest. Returns result->failure. */
-static int leave(const OmegaGpuBackend *b, const Run *run, OmegaGpuResult *result)
+static int leave(const OmegaGpuBackend *b, Run *run, OmegaGpuResult *result)
 {
     int role;
     int rc;
     int e;
+    release_submission(run);
     for (role = (int)OMEGA_GPU_BUF_ROLE_COUNT - 1; role >= 0; role--) {
         if (!run->allocated[role]) continue; /* MUT:FREE_UNALLOCATED */
         ERRNO_CLEAR();
@@ -277,7 +297,7 @@ static int leave(const OmegaGpuBackend *b, const Run *run, OmegaGpuResult *resul
 
 /* A completion wait gave a non-zero result: completion is uncertain. Keep the
  * context and every allocation (no free, no close), say so, and block the process. */
-static int uncertain(const OmegaGpuBackend *b, OmegaGpuResult *result, int failure, int step,
+static int uncertain(const OmegaGpuBackend *b, Run *run, OmegaGpuResult *result, int failure, int step,
                      int wait, uint64_t limit_ms, uint64_t waited_ms, int err)
 {
     (void)fail(b, result, failure, step, err);
@@ -285,7 +305,8 @@ static int uncertain(const OmegaGpuBackend *b, OmegaGpuResult *result, int failu
     result->wait_timeout_ms = limit_ms;
     result->waited_ms = waited_ms;
     result->retained = 1; /* MUT:RETAINED_FLAG_NOT_SET */
-    atomic_store(&g_blocked, 1); /* MUT:NO_BLOCK */
+    omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE); /* MUT:NO_BLOCK */
+    release_submission(run);
     return failure;
 }
 
@@ -347,8 +368,9 @@ static void cleanup_om(const OmegaGpuBackend *b, OmegaGpuResult *result, int ste
     if (w[1]) result->cleanup_failed = 1; /* MUT:OM_CLEANUP_FLAG_NOT_SET */
 }
 
-static int leave_om(const OmegaGpuBackend *b, const Run *run, OmegaGpuResult *result) {
+static int leave_om(const OmegaGpuBackend *b, Run *run, OmegaGpuResult *result) {
     int role, rc, e;
+    release_submission(run);
     for (role = (int)OMEGA_GPU_BUF_ROLE_COUNT - 1; role >= 0; role--) {
         if (!run->allocated[role]) continue; /* MUT:OM_FREE_UNALLOCATED */
         ERRNO_CLEAR();
@@ -371,7 +393,10 @@ static int apply_act(const OmegaGpuBackend *b, Run *run, OmegaGpuResult *result,
     /* every action the unit returns carries state 255 (eng.om phfail, phunc), so an
      * action never changes last_state */
     if (act == 0 || act == 4) return 0;
-    if (act == 1) return stop(result, (int)w[1], (int)w[2]);
+    if (act == 1) {
+        release_submission(run);
+        return stop(result, (int)w[1], (int)w[2]);
+    }
     if (act == 3) {
         capture(b, result);
         result->failure = (int)w[1];
@@ -381,7 +406,8 @@ static int apply_act(const OmegaGpuBackend *b, Run *run, OmegaGpuResult *result,
         result->wait_timeout_ms = limit;
         result->waited_ms = waited;
         if (w[5]) result->retained = 1; /* MUT:OM_RETAINED_NOT_SET */
-        if (w[6]) atomic_store(&g_blocked, 1); /* MUT:OM_NO_BLOCK */
+        if (w[6]) omega_gpu_recovery_latch(OMEGA_GPU_RECOVERY_ENGINE); /* MUT:OM_NO_BLOCK */
+        release_submission(run);
         return (int)w[1];
     }
     (void)fail(b, result, (int)w[1], (int)w[2], err);
@@ -518,24 +544,47 @@ static int execute_om(const OmegaGpuJob *job, OmegaGpuResult *result) {
     if (eng_phase(10, (uint64_t)rc, 0, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
     if (w[0] != 0) return apply_act(b, &run, result, w, e, 0, 0);
     if (w[3] != 255) result->last_state = (int)w[3];
+    rc = omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_ENGINE);
+    if (rc != OMEGA_GPU_RECOVERY_OK) {
+        (void)stop(result,
+                   rc == OMEGA_GPU_RECOVERY_BLOCKED ? OMEGA_GPU_ENGINE_UNCERTAIN_COMPLETION_BLOCKED : OMEGA_GPU_ENGINE_SUBMIT,
+                   rc == OMEGA_GPU_RECOVERY_BLOCKED ? OMEGA_GPU_ENGINE_STEP_BLOCKED : OMEGA_GPU_ENGINE_STEP_SUBMIT);
+        return leave_om(b, &run, result);
+    }
+    run.admitted = 1;
     ERRNO_CLEAR();
     rc = b->submit(b->ctx);
     e = ERRNO_READ();
-    if (eng_phase(11, (uint64_t)rc, 0, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    if (eng_phase(11, (uint64_t)rc, 0, 0, 0, w) != 0) {
+        if (rc == 0)
+            return internal_uncertain(&run, result, OMEGA_GPU_ENGINE_STEP_SUBMIT);
+        release_submission(&run);
+        return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    }
     if (w[0] != 0) return apply_act(b, &run, result, w, e, 0, 0);
     if (w[3] != 255) result->last_state = (int)w[3];
     rc = timed_om(b->wait_marker, b->ctx, job->timeouts.marker_ms, &waited, &e); /* MUT:OM_MARKER1_WAIT_SKIPPED */
-    if (eng_phase(12, (uint64_t)rc, 0, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    if (eng_phase(12, (uint64_t)rc, 0, 0, 0, w) != 0)
+        return internal_uncertain(&run, result, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER);
     if (w[0] != 0) return apply_act(b, &run, result, w, e, job->timeouts.marker_ms, waited); /* MUT:OM_MARKER1_LIMIT_WRONG */
-    if (eng_phase(13, 0, job->flags, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT; /* MUT:OM_C3_FLAG_IGNORED */
+    if (eng_phase(13, 0, job->flags, 0, 0, w) != 0)
+        return internal_uncertain(&run, result, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER2);
+    /* MUT:OM_C3_FLAG_IGNORED */
     if (w[0] != 4) { /* MUT:OM_MARKER2_WAIT_SKIPPED */
         rc = timed_om(b->wait_marker2, b->ctx, job->timeouts.marker2_ms, &waited, &e);
-        if (eng_phase(13, (uint64_t)rc, job->flags, 0, 1, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+        if (eng_phase(13, (uint64_t)rc, job->flags, 0, 1, w) != 0)
+            return internal_uncertain(&run, result, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER2);
         if (w[0] != 0) return apply_act(b, &run, result, w, e, job->timeouts.marker2_ms, waited);
     }
     rc = timed_om(b->wait_release_semaphore, b->ctx, job->timeouts.release_semaphore_ms, &waited, &e); /* MUT:OM_RELEASE_WAIT_SKIPPED */
-    if (eng_phase(14, (uint64_t)rc, 0, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    if (eng_phase(14, (uint64_t)rc, 0, 0, 0, w) != 0) {
+        if (rc != 0)
+            return internal_uncertain(&run, result, OMEGA_GPU_ENGINE_STEP_WAIT_RELEASE_SEMAPHORE);
+        release_submission(&run);
+        return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
+    }
     if (w[0] != 0) return apply_act(b, &run, result, w, e, job->timeouts.release_semaphore_ms, waited);
+    release_submission(&run);
     if (w[3] != 255) result->last_state = (int)w[3];
     rc = timed_om(b->barrier, b->ctx, job->timeouts.visibility_ms, &waited, &e); /* MUT:OM_BARRIER_SKIPPED */
     if (eng_phase(15, (uint64_t)rc, 0, 0, 0, w) != 0) return OMEGA_GPU_ENGINE_INTERNAL_INVARIANT;
@@ -648,6 +697,14 @@ int omega_gpu_execute(const OmegaGpuJob *job, OmegaGpuResult *result)
     result->last_state = OMEGA_GPU_ENGINE_STATE_PREPARED; /* MUT:STATE_PREPARED_SKIPPED */
 
     /* PREPARED -> SUBMITTED. A failed submit is a known failure, not an uncertain completion. */
+    rc = omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_ENGINE);
+    if (rc != OMEGA_GPU_RECOVERY_OK) {
+        (void)stop(result,
+                   rc == OMEGA_GPU_RECOVERY_BLOCKED ? OMEGA_GPU_ENGINE_UNCERTAIN_COMPLETION_BLOCKED : OMEGA_GPU_ENGINE_SUBMIT,
+                   rc == OMEGA_GPU_RECOVERY_BLOCKED ? OMEGA_GPU_ENGINE_STEP_BLOCKED : OMEGA_GPU_ENGINE_STEP_SUBMIT);
+        return leave(b, &run, result);
+    }
+    run.admitted = 1;
     ERRNO_CLEAR();
     rc = b->submit(b->ctx);
     e = ERRNO_READ();
@@ -660,13 +717,14 @@ int omega_gpu_execute(const OmegaGpuJob *job, OmegaGpuResult *result)
     /* SUBMITTED -> GPU_COMPLETE: marker, marker2 (unless NO_C3), release semaphore.
      * Any non-zero result is an uncertain completion. */
     rc = timed_call(b->wait_marker, b->ctx, job->timeouts.marker_ms, &waited, &e); /* MUT:MARKER1_WAIT_SKIPPED MUT:MARKER1_TIMEOUT_WRONG */
-    if (rc != 0) return uncertain(b, result, OMEGA_GPU_ENGINE_COMPLETION_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER, OMEGA_GPU_ENGINE_WAIT_MARKER, job->timeouts.marker_ms, waited, e); /* MUT:MARKER1_RESULT_IGNORED MUT:UNCERTAIN_FREES_MARKER1 */
+    if (rc != 0) return uncertain(b, &run, result, OMEGA_GPU_ENGINE_COMPLETION_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER, OMEGA_GPU_ENGINE_WAIT_MARKER, job->timeouts.marker_ms, waited, e); /* MUT:MARKER1_RESULT_IGNORED MUT:UNCERTAIN_FREES_MARKER1 */
     if (!(job->flags & OMEGA_GPU_ENGINE_FLAG_NO_C3)) { /* MUT:MARKER2_WAIT_SKIPPED MUT:C3_FLAG_IGNORED */
         rc = timed_call(b->wait_marker2, b->ctx, job->timeouts.marker2_ms, &waited, &e);
-        if (rc != 0) return uncertain(b, result, OMEGA_GPU_ENGINE_COMPLETION_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER2, OMEGA_GPU_ENGINE_WAIT_MARKER2, job->timeouts.marker2_ms, waited, e); /* MUT:MARKER2_RESULT_IGNORED MUT:UNCERTAIN_FREES_MARKER2 */
+        if (rc != 0) return uncertain(b, &run, result, OMEGA_GPU_ENGINE_COMPLETION_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_MARKER2, OMEGA_GPU_ENGINE_WAIT_MARKER2, job->timeouts.marker2_ms, waited, e); /* MUT:MARKER2_RESULT_IGNORED MUT:UNCERTAIN_FREES_MARKER2 */
     }
     rc = timed_call(b->wait_release_semaphore, b->ctx, job->timeouts.release_semaphore_ms, &waited, &e); /* MUT:RELEASE_WAIT_SKIPPED */
-    if (rc != 0) return uncertain(b, result, OMEGA_GPU_ENGINE_RELEASE_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_RELEASE_SEMAPHORE, OMEGA_GPU_ENGINE_WAIT_RELEASE_SEMAPHORE, job->timeouts.release_semaphore_ms, waited, e); /* MUT:RELEASE_RESULT_IGNORED MUT:UNCERTAIN_FREES_RELEASE */
+    if (rc != 0) return uncertain(b, &run, result, OMEGA_GPU_ENGINE_RELEASE_WAIT, OMEGA_GPU_ENGINE_STEP_WAIT_RELEASE_SEMAPHORE, OMEGA_GPU_ENGINE_WAIT_RELEASE_SEMAPHORE, job->timeouts.release_semaphore_ms, waited, e); /* MUT:RELEASE_RESULT_IGNORED MUT:UNCERTAIN_FREES_RELEASE */
+    release_submission(&run);
     result->last_state = OMEGA_GPU_ENGINE_STATE_GPU_COMPLETE; /* MUT:STATE_GPU_COMPLETE_SKIPPED */
 
     /* GPU_COMPLETE -> OUTPUT_VISIBLE: completion is known here, so a failure cleans up. */

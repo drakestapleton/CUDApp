@@ -13,6 +13,7 @@
 #include "omega_blackwell_qmd.h"
 #include "omega_blackwell_submit.h"
 #include "omega_gpu_native_runtime.h"
+#include "omega_gpu_recovery.h"
 #include "cudapp_native.h"
 #include "omega_no_posix_session.h"
 #include <string.h>
@@ -485,17 +486,12 @@ static int wait_word(const OmegaGpuPlatform *p, const OmegaGpuMem *marker, uint6
     }
 }
 
-/* Uncertain completion: latch this module, then hand the session a 1 ms launch. The stuck list is unretired, so the
- * platform refuses that submission REFUSED_BUSY before it writes the ring or rings a doorbell (caps.max_inflight 1,
- * CudaAuditFable Q6), and the session latches the whole process (parks every buffer, refuses every API). The launch
- * only writes session-owned cbank, QMD and marker bytes 0..0x1f, none of which the list uses. */
+/* Uncertain completion: the command list owns the session device, so latch that
+ * owner directly. No check launch is submitted behind the uncertain work. */
 static void force_latch(OmegaGpuCmdList *cl, const char *why) {
     __atomic_store_n(&g_latched, omega_gpu_session_recoveries() + 1u, __ATOMIC_RELEASE);
-    uint32_t arg = 0;
-    OmegaGpuLaunch L = { .code_va = cl->nop_code.va, .gpr_count = cl->nop_gpr, .threads_x = 32, .threads_y = 1, .grid_x = 1, .grid_y = 1,
-                         .num_elements = 1, .args = &arg, .n_args = 1, .timeout_ms = 1 };
-    (void)omega_gpu_session_launch(&L, NULL, NULL);
-    omega_gpu_session_note_module_latch(); /* C5: so omega_gpu_session_recover lifts it even when the check launch completed */
+    (void)cl;
+    omega_gpu_session_latch_uncertain(why);
     omega_gpu_session_set_error(why);
 }
 
@@ -779,20 +775,39 @@ static int submit_observed(OmegaGpuCmdList *cl, const OmegaGpuCmdListOpts *opts,
         (void)p->sync_cpu_to_gpu(p->ctx, marker->handle, MARKER_OFF, 0x20);
         const uint64_t t0 = p->time_now_ns(p->ctx);
         host += t0 - tb;
-        if (native_begin(cl, done, end) != 0) return -1;
+        const int admission = omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION);
+        if (admission != OMEGA_GPU_RECOVERY_OK) {
+            omega_gpu_session_set_error(admission == OMEGA_GPU_RECOVERY_BLOCKED ?
+                                        "cmdlist submit: process latched" : "cmdlist submit: another GPU submission is active");
+            return -1;
+        }
+        if (native_begin(cl, done, end) != 0) {
+            omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+            return -1;
+        }
         const int qrc = p->queue_submit(p->ctx, s->queue, pb, (uint32_t)n);
-        if (qrc == OMEGA_GPU_PLAT_REFUSED_BUSY) { force_latch(cl, "cmdlist: an earlier submission is still in flight (latched)"); return -1; }
+        if (qrc == OMEGA_GPU_PLAT_REFUSED_BUSY) {
+            force_latch(cl, "cmdlist: an earlier submission is still in flight (latched)");
+            omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+            return -1;
+        }
         if (qrc != OMEGA_GPU_PLAT_OK) {
             (void)native_events(cl, done, end, 4);
+            omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
             omega_gpu_session_set_error("cmdlist submit: queue_submit refused"); return -1; /* refused: nothing in flight */
         }
         int w = wait_word(p, marker, 0, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, timeout, spin);
         if (w == WAIT_OK) w = wait_word(p, marker, 0x10, OMEGA_BW_MARKER2_PAYLOAD, timeout, spin);
-        if (w != WAIT_OK) { force_latch(cl, w == WAIT_TIMED_OUT ? "cmdlist: marker wait timed out (latched)" : "cmdlist: marker poll refused (latched)"); return -1; }
+        if (w != WAIT_OK) {
+            force_latch(cl, w == WAIT_TIMED_OUT ? "cmdlist: marker wait timed out (latched)" : "cmdlist: marker poll refused (latched)");
+            omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+            return -1;
+        }
         (void)p->sync_gpu_to_cpu(p->ctx, marker->handle, MARKER_OFF, 0x20);
         elapsed += p->time_now_ns(p->ctx) - t0;
         (void)p->queue_retire(p->ctx, s->queue);
         (void)native_events(cl, done, end, 2); /* both authoritative completion markers observed */
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         submits++; words += (uint32_t)n; done = end;
     }
     (void)p->sync_gpu_to_cpu(p->ctx, cl->sems.handle, 0, (uint64_t)cl->n * 16u);
@@ -928,8 +943,21 @@ int omega_gpu_cmdlist_submit_pair(OmegaGpuCmdList *a, OmegaGpuCmdList *b, const 
     }
     const uint64_t t0 = p->time_now_ns(p->ctx);
     const uint64_t host = t0 - th0;
-    if (native_begin(a, 0, a->n) != 0) return -1;
-    if (native_begin(b, 0, b->n) != 0) { (void)native_events(a, 0, a->n, 4); return -1; }
+    const int admission = omega_gpu_recovery_begin(OMEGA_GPU_RECOVERY_SESSION);
+    if (admission != OMEGA_GPU_RECOVERY_OK) {
+        omega_gpu_session_set_error(admission == OMEGA_GPU_RECOVERY_BLOCKED ?
+                                    "cmdlist pair: process latched" : "cmdlist pair: another GPU submission is active");
+        return -1;
+    }
+    if (native_begin(a, 0, a->n) != 0) {
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+        return -1;
+    }
+    if (native_begin(b, 0, b->n) != 0) {
+        (void)native_events(a, 0, a->n, 4);
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+        return -1;
+    }
     const int aqrc = p->queue_submit(p->ctx, s->queue, a->words, (uint32_t)na);
     if (aqrc != OMEGA_GPU_PLAT_OK) {
         if (aqrc == OMEGA_GPU_PLAT_REFUSED_BUSY) {
@@ -938,6 +966,7 @@ int omega_gpu_cmdlist_submit_pair(OmegaGpuCmdList *a, OmegaGpuCmdList *b, const 
             (void)native_events(a, 0, a->n, 4);
             (void)native_events(b, 0, b->n, 4);
         }
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         omega_gpu_session_set_error("cmdlist pair: queue_submit (queue 0) refused"); return -1;
     }
     const int bqrc = p->queue_submit(p->ctx, q1, b->words, (uint32_t)nb);
@@ -947,17 +976,23 @@ int omega_gpu_cmdlist_submit_pair(OmegaGpuCmdList *a, OmegaGpuCmdList *b, const 
     if (w == WAIT_OK) w = wait_word(p, marker, 0x10, OMEGA_BW_MARKER2_PAYLOAD, timeout, spin);
     if (w == WAIT_OK && b_ok) w = wait_word(p, marker, PAIR_B_MARKER, OMEGA_BW_MARKER_COMPLETION_PAYLOAD, timeout, spin);
     if (w == WAIT_OK && b_ok) w = wait_word(p, marker, PAIR_B_MARKER + 0x10, OMEGA_BW_MARKER2_PAYLOAD, timeout, spin);
-    if (w != WAIT_OK) { pair_latch(w == WAIT_TIMED_OUT ? "cmdlist pair: marker wait timed out (latched)" : "cmdlist pair: marker poll refused (latched)"); return -1; }
+    if (w != WAIT_OK) {
+        pair_latch(w == WAIT_TIMED_OUT ? "cmdlist pair: marker wait timed out (latched)" : "cmdlist pair: marker poll refused (latched)");
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
+        return -1;
+    }
     (void)p->sync_gpu_to_cpu(p->ctx, marker->handle, MARKER_OFF, PAIR_B_MARKER + 0x20);
     const uint64_t elapsed = p->time_now_ns(p->ctx) - t0;
     (void)p->queue_retire(p->ctx, s->queue);
     (void)native_events(a, 0, a->n, 2);
     if (!b_ok) {
         if (bqrc == OMEGA_GPU_PLAT_REFUSED_BUSY) pair_latch("cmdlist pair: queue 1 uncertain earlier flight (latched)");
+        omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
         omega_gpu_session_set_error("cmdlist pair: queue_submit (queue 1) refused"); return -1;
     }
     (void)p->queue_retire(p->ctx, q1);
     (void)native_events(b, 0, b->n, 2);
+    omega_gpu_recovery_end(OMEGA_GPU_RECOVERY_SESSION);
     const int ra = pair_check(p, a, (uint32_t)na, elapsed, host, sa), rb = pair_check(p, b, (uint32_t)nb, elapsed, host, sb);
     return ra == 0 && rb == 0 ? 0 : -1;
 }

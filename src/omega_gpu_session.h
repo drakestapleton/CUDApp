@@ -153,7 +153,7 @@ void omega_gpu_session_unlock(void);
 OmegaGpuSession *omega_gpu_session_open(void);
 bool omega_gpu_session_is_open(void);
 
-/* 1 once an uncertain completion has latched this process. */
+/* 1 once any runtime family has an unacknowledged uncertain completion. */
 int omega_gpu_session_is_blocked(void);
 
 /* Process-wide marker-poll spin window, used by every launch whose own spin_us is 0
@@ -226,9 +226,10 @@ int omega_gpu_session_extra_queue(uint32_t i, OmegaGpuQueueHandle *out);
  * list on an extra queue timed out). Parks every session buffer; every later launch of every API is refused. */
 void omega_gpu_session_latch_uncertain(const char *why);
 
-/* C5: after a latch (a timeout or a cancel after submit), throw the device away and lift the latch, in the same process.
+/* C5: after a session-owned latch (a timeout or a cancel after submit), throw the device away and lift that owner, in the same process.
  * Takes the lock itself. Runs the on-close hooks (still latched), closes the device through the platform, and only
- * then clears the latch and the parked list. The Linux reference's RM client close is meant to destroy this process's
+ * then clears the session latch and the parked list. A separate engine or direct-launcher latch remains set.
+ * The Linux reference's RM client close is meant to destroy this process's
  * channels, and so any grid still running on them, and to release the driver objects; that has no chip run yet
  * (evidence/C5-ISOLATION), and buffers the caller did not free are not unmapped by it (omega_gpu_platform_linux.c,
  * ref_device_close). Every handle and command list of the old device is stale; the next open starts a new device.
@@ -237,8 +238,8 @@ void omega_gpu_session_latch_uncertain(const char *why);
  * latched for good: the old grid may still run, the process must exit). */
 int omega_gpu_session_recover(void);
 /* INTERNAL (not part of the Runtime API; docs/runtime/API.md section 10).
- * A module that latched itself (the command lists after a timeout whose check launch completed) tells the session, so
- * omega_gpu_session_recover accepts it as latched. Launches of other APIs are not refused by it. */
+ * A session-backed module reports uncertain completion. This parks the session and blocks every runtime family until
+ * omega_gpu_session_recover receives a positive teardown acknowledgement. */
 void omega_gpu_session_note_module_latch(void);
 /* Recoveries so far in this process (a command list latched before the latest recovery no longer blocks). */
 uint32_t omega_gpu_session_recoveries(void);

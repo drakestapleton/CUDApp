@@ -374,7 +374,7 @@ GPU_AIEN_OM_MUTANTS = \
 	'no-gpput|s/^ag_put b 36 rem and add get m 5 1 4294967295 AGRING 4$$/ag_put b 36 0 4/' \
 	'state-unchecked|s/^if ne ag_load b 4 4 4$$/if ne ag_load b 4 4 ag_load b 4 4/' \
 	'always-cached|s/^const AGUNC ulong 1$$/const AGUNC ulong 0/' \
-	'ring-never-full|s/ sub AGRING 1$$/ 4294967295/' \
+	'busy-unchecked|s/^if ne and get m 5 4294967295 and get m 6 4294967295$$/if ne get m 5 get m 5/' \
 	'l2-word|s/^ag_put b 0 537133066 4$$/ag_put b 0 0 4/' \
 	'gp-bit|s/ shl ulong 1 41$$/ shl ulong 1 40/' \
 	'alloc-va|s/^ag_put b 8 get m 2 8$$/ag_put b 8 0 8/' \

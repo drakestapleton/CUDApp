@@ -408,17 +408,20 @@ static void c_submit_poll(void) {
     EXPECT(p->queue_submit(p->ctx, g.q, w, 0x10000 / 4 + 1) == OMEGA_GPU_PLAT_REFUSED_BAD_LENGTH);
     EXPECT(p->queue_submit(p->ctx, g.q, NULL, 4) == OMEGA_GPU_PLAT_REFUSED_ARGS);
     EXPECT(doorbell_word() == 0 && gpput_word() == 3);
-    /* the ring refuses its 1024th unretired entry, and a retire frees it */
-    uint32_t ok = 0;
-    for (uint32_t k = 0; k < 1023; k++) ok += p->queue_submit(p->ctx, g.q, w, 6) == OMEGA_GPU_PLAT_OK;
-    EXPECT(ok == 1023 && doorbell_word() == FAKE_TOKEN);
-    EXPECT(gpput_word() == (3u + 1023u) % 1024u);
+    /* caps.max_inflight is 1 because every GP entry aliases this pushbuffer. A second unretired submit must be
+     * refused before it can replace the first entry's methods, publish another GP entry or ring the doorbell. */
+    EXPECT(p->queue_submit(p->ctx, g.q, w, 6) == OMEGA_GPU_PLAT_OK);
+    const uint32_t pb0 = ((const uint32_t *)g.ring_cpu.ptr)[0], put0 = gpput_word();
+    volatile uint64_t *gp = (volatile uint64_t *)(uintptr_t)g_fifo_va;
+    const uint64_t next0 = gp[put0];
+    const uint32_t second[2] = {0x20010040u, 0x5ec0d00du};
     *(volatile uint32_t *)(fk.doorbell + OMEGA_GPU_AIEN_DOORBELL_WORD) = 0;
-    EXPECT(p->queue_submit(p->ctx, g.q, w, 6) == OMEGA_GPU_PLAT_REFUSED_DEVICE);
-    EXPECT(strstr(p->diag_text(p->ctx), "GPFIFO full: 1023 entries unretired") != NULL);
-    EXPECT(doorbell_word() == 0);
+    EXPECT(p->queue_submit(p->ctx, g.q, second, 2) == OMEGA_GPU_PLAT_REFUSED_BUSY);
+    EXPECT(((const uint32_t *)g.ring_cpu.ptr)[0] == pb0 && gp[put0] == next0);
+    EXPECT(gpput_word() == put0 && doorbell_word() == 0);
     EXPECT(p->queue_retire(p->ctx, g.q) == OMEGA_GPU_PLAT_OK);
-    EXPECT(p->queue_submit(p->ctx, g.q, w, 6) == OMEGA_GPU_PLAT_OK && doorbell_word() == FAKE_TOKEN);
+    EXPECT(p->queue_submit(p->ctx, g.q, second, 2) == OMEGA_GPU_PLAT_OK && doorbell_word() == FAKE_TOKEN);
+    EXPECT(((const uint32_t *)g.ring_cpu.ptr)[0] == second[0] && gpput_word() == (put0 + 1u) % 1024u);
     /* the queue's ring cannot be freed while the queue is open; a second queue is refused */
     EXPECT(p->dma_free(p->ctx, g.ring) == OMEGA_GPU_PLAT_REFUSED_BUSY);
     OmegaGpuQueueHandle q2;
@@ -461,6 +464,7 @@ static void c_l2_prefix(void) {
     const uint32_t *pb = g.ring_cpu.ptr;
     EXPECT(p->sync_cpu_to_gpu(p->ctx, g.marker, 0, 4) == OMEGA_GPU_PLAT_OK); /* uncached: no prefix */
     EXPECT(p->queue_submit(p->ctx, g.q, w, n) == OMEGA_GPU_PLAT_OK && pb[0] == w[0]);
+    EXPECT(p->queue_retire(p->ctx, g.q) == OMEGA_GPU_PLAT_OK);
     EXPECT(p->sync_cpu_to_gpu(p->ctx, bc, 0, 4096) == OMEGA_GPU_PLAT_OK);
     EXPECT(p->queue_submit(p->ctx, g.q, w, n) == OMEGA_GPU_PLAT_OK);
     /* The whole omega #457 MEM_OP prefix (L2_SYSMEM_NCOH_INVALIDATE, as the Linux reference), then the words; traced
@@ -469,6 +473,7 @@ static void c_l2_prefix(void) {
     EXPECT(pb[4] == (0x11u << 27) && pb[5] == w[0]);
     if (g_tfd >= 0) trace_hex("pushbuffer-prefixed", pb, 64);
     EXPECT(((volatile uint64_t *)(uintptr_t)g_fifo_va)[1] == nvrm_gp_entry(g.ring_va.va, n + 5));
+    EXPECT(p->queue_retire(p->ctx, g.q) == OMEGA_GPU_PLAT_OK);
     EXPECT(p->queue_submit(p->ctx, g.q, w, n) == OMEGA_GPU_PLAT_OK && pb[0] == w[0]); /* once only */
     trace_state(&g);
     EXPECT(p->device_close(p->ctx, g.dev) == OMEGA_GPU_PLAT_OK);

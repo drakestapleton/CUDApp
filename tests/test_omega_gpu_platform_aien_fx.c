@@ -230,9 +230,11 @@ static int run(void) {
                             0x20010040u, 0x0000a5a5u };
     EXPECT(p->queue_submit(p->ctx, q, w, 6) == OMEGA_GPU_PLAT_OK);
     t_str("--- after submit 1\n"); trace_device();
+    EXPECT(p->queue_retire(p->ctx, q) == OMEGA_GPU_PLAT_OK);
     EXPECT(p->sync_cpu_to_gpu(p->ctx, cached, 0, 4096) == OMEGA_GPU_PLAT_OK); /* GPU-cached: the next submit has the prefix */
     EXPECT(p->queue_submit(p->ctx, q, w, 8) == OMEGA_GPU_PLAT_OK);
     t_str("--- after submit 2 (L2 prefix)\n"); trace_device();
+    EXPECT(p->queue_retire(p->ctx, q) == OMEGA_GPU_PLAT_OK);
     EXPECT(p->queue_submit(p->ctx, q, w + 6, 2) == OMEGA_GPU_PLAT_OK);
     t_str("--- after submit 3\n"); trace_device();
     EXPECT(p->queue_retire(p->ctx, q) == OMEGA_GPU_PLAT_OK);

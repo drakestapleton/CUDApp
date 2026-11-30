@@ -140,6 +140,9 @@ o_enter();
 if(({uint64_t _a=({uint64_t _a=o_get(v0, v0_n, 2ULL, 5);uint64_t _b=0ULL;o_op(6, 5, _a,_b);});uint64_t _b=({uint64_t _a=o_get(v0, v0_n, 1ULL, 5);uint64_t _b=0ULL;o_op(6, 5, _a,_b);});o_op(13, 1, _a,_b);})){
 return o_leave(1ULL);
 }
+if(({uint64_t _a=({uint64_t _a=o_get(v0, v0_n, 5ULL, 5);uint64_t _b=4294967295ULL;o_op(12, 5, _a,_b);});uint64_t _b=({uint64_t _a=o_get(v0, v0_n, 6ULL, 5);uint64_t _b=4294967295ULL;o_op(12, 5, _a,_b);});o_op(7, 5, _a,_b);})){
+return o_leave(3ULL);
+}
 uint64_t __attribute__((unused)) v2=0ULL;
 if(({uint64_t _a=o_get(v0, v0_n, 3ULL, 5);uint64_t _b=0ULL;o_op(7, 5, _a,_b);})){
 v2=5ULL;
@@ -147,9 +150,6 @@ v2=5ULL;
 uint64_t __attribute__((unused)) v3=({uint64_t _a=o_get(v0, v0_n, 1ULL, 5);uint64_t _b=v2;o_op(1, 5, _a,_b);});
 if(({uint64_t _a=({uint64_t _a=({uint64_t _a=v3;uint64_t _b=4ULL;o_op(3, 5, _a,_b);});uint64_t _b=o_get(v0, v0_n, 4ULL, 5);o_op(10, 5, _a,_b);});uint64_t _b=({uint64_t _a=v3;uint64_t _b=2097151ULL;o_op(10, 5, _a,_b);});o_op(13, 1, _a,_b);})){
 return o_leave(2ULL);
-}
-if(({uint64_t _a=({uint64_t _a=({uint64_t _a=o_get(v0, v0_n, 5ULL, 5);uint64_t _b=o_get(v0, v0_n, 6ULL, 5);o_op(2, 5, _a,_b);});uint64_t _b=4294967295ULL;o_op(12, 5, _a,_b);});uint64_t _b=({uint64_t _a=1024ULL;uint64_t _b=1ULL;o_op(2, 5, _a,_b);});o_op(11, 5, _a,_b);})){
-return o_leave(3ULL);
 }
 ({f2(v1, v1_n);});
 if(({uint64_t _a=v2;uint64_t _b=0ULL;o_op(7, 5, _a,_b);})){

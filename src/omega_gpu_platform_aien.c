@@ -227,7 +227,7 @@ static AienRef g_ref = {
  * omega_aiengpu, src/cudapp_om_aiengpu.c): the AGPU_INFO verdict, the page rounding and size bound, the VA window
  * first fit, the MEM_ALLOC/MEM_FREE/CHAN_CREATE/CHAN_DESTROY request bytes, the RM verdict, the cache policy, the
  * range and poll checks, the serial compare, the submission plan (omega #457 prefix, GPFIFO entry, ring slot, GPPut,
- * ring-full rule) and the GP entry. This file keeps the effects the unit cannot perform yet: open, ioctl, mmap,
+ * one-inflight rule) and the GP entry. This file keeps the effects the unit cannot perform yet: open, ioctl, mmap,
  * the ordered stores to the ring, USERD and the doorbell, and the diagnostic text.
  * MIGRATION-PENDING C: CUDAPP_MIGRATION_PENDING_C_PLATFORM_AIEN=1 selects the C these rules replaced. It is OFF by
  * default and kept only as the differential oracle (mk/omega-gpu-engine.mk test-gpu-platform-aien-diff). */
@@ -259,7 +259,7 @@ enum { AG_INFO = 1, AG_MEM_SIZE, AG_VA_START, AG_VA_ALIGN, AG_VA_TRY, AG_VA_BASE
        AG_RM_OK, AG_REQ_FREE, AG_REQ_CHAN, AG_REQ_DESTROY, AG_CACHE, AG_RANGE, AG_POLL, AG_SERIAL_GE, AG_SUBMIT,
        AG_GP_ENTRY };
 enum { VA_TRY_RESERVE = 0, VA_TRY_STOP = 1, VA_TRY_WRAP = 2 };
-enum { SUBMIT_OK = 0, SUBMIT_ARGS = 1, SUBMIT_LENGTH = 2, SUBMIT_FULL = 3 };
+enum { SUBMIT_OK = 0, SUBMIT_ARGS = 1, SUBMIT_LENGTH = 2, SUBMIT_BUSY = 3 };
 enum { POLL_OK = 0, POLL_RIGHTS = 1, POLL_ALIGN = 2, POLL_RANGE = 3 };
 
 static uint32_t plan32(const AienReq *q, uint32_t off) { uint32_t v; memcpy(&v, q->b + off, sizeof v); return v; }
@@ -376,10 +376,10 @@ uint64_t omega_gpu_aien_gp_entry(uint64_t va, uint32_t nwords) {
 static int ag_submit(AienReq *plan, uint32_t nwords, int have_words, int pending, uint64_t pb_size, uint32_t put,
                      uint32_t retired, uint64_t pb_va) {
     if (!have_words || nwords == 0u) return SUBMIT_ARGS;
+    if (put != retired) return SUBMIT_BUSY;
     const uint32_t pre = pending ? L2_INVAL_PREFIX_WORDS : 0u;
     const uint64_t total = (uint64_t)nwords + pre;
     if (total * 4u > pb_size || total > AIEN_GP_MAX_WORDS) return SUBMIT_LENGTH;
-    if (put - retired >= OMEGA_GPU_AIEN_GP_ENTRIES - 1u) return SUBMIT_FULL;
     memset(plan, 0, sizeof *plan);
     if (pre) memcpy(plan->b, L2_INVAL_PREFIX, sizeof L2_INVAL_PREFIX);
     const uint64_t gp = omega_gpu_aien_gp_entry(pb_va, (uint32_t)total);
@@ -836,19 +836,24 @@ static int ref_queue_submit(void *ctx, OmegaGpuQueueHandle q, const uint32_t *wo
     int rc = queue_ok(r, q);
     AienReq plan;
     const AienMem *pb = &r->mem[r->ring_index];
+    const char *stage = "submit_methods";
     if (rc == OMEGA_GPU_PLAT_OK) {
         switch (ag_submit(&plan, nwords, words != NULL, r->l2_inval_pending, pb->size, r->put, r->retired,
                           (uint64_t)(uintptr_t)pb->cpu)) {
         case SUBMIT_OK: break;
         case SUBMIT_ARGS: rc = OMEGA_GPU_PLAT_REFUSED_ARGS; break;
         case SUBMIT_LENGTH: rc = OMEGA_GPU_PLAT_REFUSED_BAD_LENGTH; break;
+        case SUBMIT_BUSY:
+            rc = OMEGA_GPU_PLAT_REFUSED_BUSY;
+            stage = "queue_submit (the previous submission is not retired; caps.max_inflight is 1)";
+            break;
         default:
-            snprintf(r->err, sizeof r->err, "GPFIFO full: %u entries unretired", r->put - r->retired);
+            snprintf(r->err, sizeof r->err, "unexpected submission-plan verdict");
             rc = OMEGA_GPU_PLAT_REFUSED_DEVICE;
             break;
         }
     }
-    if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, "submit_methods"); ref_unlock(r); return rc; }
+    if (rc != OMEGA_GPU_PLAT_OK) { rc = refuse(r, rc, stage); ref_unlock(r); return rc; }
     const uint32_t pre = plan32(&plan, PLAN_PRE);
     if (pre > L2_INVAL_PREFIX_WORDS || plan32(&plan, PLAN_SLOT) >= OMEGA_GPU_AIEN_GP_ENTRIES ||
         plan32(&plan, PLAN_TOTAL) != nwords + pre) {

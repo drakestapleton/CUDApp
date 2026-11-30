@@ -19,7 +19,7 @@ note 15 range: m1 size, m2 off, m3 len; 1 inside. 16 poll check: m1 rights, m2 o
 note 0 ok, 1 not HOST_POLLED, 2 misaligned, 3 out of range. 17 serial compare: m1 observed, m2 target;
 note 1 when (int32)(observed - target) >= 0.
 note 18 submit plan: m1 nwords, m2 words present, m3 L2 invalidate pending, m4 pushbuffer bytes, m5 put,
-note m6 retired, m7 pushbuffer VA. 0 accepted, 1 bad args, 2 bad length, 3 ring full. Accepted writes
+note m6 retired, m7 pushbuffer VA. 0 accepted, 1 bad args, 2 bad length, 3 previous entry unretired. Accepted writes
 note b[0..20) prefix words, b[24..32) GP entry, b[32..36) ring slot, b[36..40) new GPPut, b[40..44)
 note prefix words, b[44..48) total words.
 note 19 GP entry: m1 va, m2 words. Any other operation returns 0 and writes nothing.
@@ -69,6 +69,9 @@ fn ag_submit m view ulong 16 b edit uchar 128 to ulong
 if or eq get m 2 0 eq get m 1 0
 ret 1
 end
+if ne and get m 5 4294967295 and get m 6 4294967295
+ret 3
+end
 pre = ulong 0
 if ne get m 3 0
 pre = ulong 5
@@ -76,9 +79,6 @@ end
 total = add get m 1 pre
 if or gt mul total 4 get m 4 gt total AGGPMAX
 ret 2
-end
-if ge and sub get m 5 get m 6 4294967295 sub AGRING 1
-ret 3
 end
 ag_clear b
 if ne pre 0

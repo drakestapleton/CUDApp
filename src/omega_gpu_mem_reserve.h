@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* omega_gpu_mem_reserve.h -- developer bar D1 (docs/PAIN_POINTS.md, docs/issues/D1-memory.md), shared by the hosted
- * platforms (src/omega_gpu_platform_linux.c, src/omega_gpu_platform_aien.c).
+ * platforms (src/omega_gpu_platform_linux.c, src/omega_gpu_platform_aien.c) and the nvrm allocation boundary.
  *
  * On the GB10 every buffer a platform hands out is the machine's own memory, which the CPU and GPU share, and the
  * machine has no swap by default. Running it out does not end in an error message: the whole box can freeze until a
@@ -24,7 +24,8 @@
  * 0 = check off). The Linux reference uses it for local VRAM on a discrete GPU. */
 uint64_t omega_gpu_mem_reserve_bytes(void);
 
-/* Shared host memory: OMEGA_GPU_PLAT_OK, or OMEGA_GPU_PLAT_REFUSED_LIMIT with the sentence in diag (diag_len bytes). */
+/* Shared host memory: OMEGA_GPU_PLAT_OK, or OMEGA_GPU_PLAT_REFUSED_LIMIT with the sentence in diag (diag_len bytes).
+ * Call this before changing allocator state or issuing any driver operation for the requested buffer. */
 int omega_gpu_mem_reserve_check(uint64_t bytes, char *diag, size_t diag_len);
 
 #endif

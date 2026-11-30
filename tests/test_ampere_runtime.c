@@ -13,6 +13,7 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include "omega_gpu_platform_linux.h"
 static int sim_ioctl(int, unsigned long, ...);
 static int sim_open(const char *, int, ...);
 static int sim_close(int);
@@ -21,12 +22,16 @@ static void *sim_mmap(void *, size_t, int, int, int, off_t);
 #define open sim_open
 #define close sim_close
 #define mmap sim_mmap
-#include "../nvrm/nvrm.c"
+#ifndef NVRM_C
+#define NVRM_C "../nvrm/nvrm.c"
+#endif
+#include NVRM_C
 #undef ioctl
 #undef open
 #undef close
 #undef mmap
 static unsigned fail_stage, allocs, frees, dma_maps, dma_unmaps, ranges, range_frees, maps;
+static int expect_local = 1;
 static int sim_open(const char *path, int flags, ...) {
     (void)flags;
     assert(!strncmp(path, "/dev/nvidia", 11));
@@ -57,8 +62,9 @@ static int sim_ioctl(int fd, unsigned long request, ...) {
     case NV_ESC_RM_ALLOC: {
         NVOS21_PARAMETERS *p = arg;
         NV_MEMORY_ALLOCATION_PARAMS *mp = (void *)(uintptr_t)p->pAllocParms;
-        assert(p->hClass == NV01_MEMORY_LOCAL_USER);
-        assert(((mp->attr >> 25) & 3u) == NVOS32_ATTR_LOCATION_VIDMEM);
+        assert(p->hClass == (expect_local ? NV01_MEMORY_LOCAL_USER : NV01_MEMORY_SYSTEM));
+        assert(((mp->attr >> 25) & 3u) ==
+               (expect_local ? NVOS32_ATTR_LOCATION_VIDMEM : NVOS32_ATTR_LOCATION_PCI));
         assert(mp->size == 4096);
         allocs++;
         if (fail_stage == 1) p->status = NV_ERR_NO_MEMORY;
@@ -97,6 +103,12 @@ static void fresh(Nvrm *rm) {
     rm->fd_ctl = rm->fd_uvm = 700;
     rm->va_next = rm->va_slot_base = acquire_va_slot();
     allocs = frees = dma_maps = dma_unmaps = ranges = range_frees = maps = 0;
+    expect_local = 1;
+}
+static void fresh_shared(Nvrm *rm) {
+    fresh(rm);
+    rm->target_sm = 121; rm->discrete = 0;
+    expect_local = 0;
 }
 static void class_and_bdf(void) {
     static Nvrm rm;
@@ -167,6 +179,48 @@ static void failed_allocation_cleanup(void) {
     }
     fail_stage = 0;
 }
+/* D1 applies at the shared nvrm boundary, so engine, direct-submit and legacy m16 callers cannot bypass it. Cached
+ * and uncached requests must stop before VA or simulated driver effects. Reserve=0 still admits shared memory, and
+ * local framebuffer remains governed by its separate heap policy rather than host MemAvailable. */
+static void shared_memory_reserve(void) {
+    char path[] = "/tmp/cudapp-nvrm-meminfo-XXXXXX";
+    int fd = mkstemp(path);
+    assert(fd >= 0);
+    FILE *f = fdopen(fd, "w");
+    assert(f != NULL);
+    assert(fprintf(f, "MemTotal: 8388608 kB\nMemAvailable: 1024 kB\n") > 0);
+    assert(fclose(f) == 0);
+    assert(omega_gpu_platform_linux_test_set_meminfo(path) == 0);
+    assert(setenv("CUDAPP_MEM_RESERVE_MIB", "1", 1) == 0);
+
+    static Nvrm cached_rm, uncached_rm, local_rm, allowed_rm;
+    NvrmMem mem = {0};
+    fresh_shared(&cached_rm);
+    const uint64_t va0 = cached_rm.va_next;
+    assert(nvrm_alloc(&cached_rm, 4096, &mem) != 0);
+    assert(strstr(cached_rm.err, "CUDAPP_MEM_RESERVE_MIB=1") != NULL);
+    assert(cached_rm.va_next == va0 && cached_rm.live_count == 0 &&
+           allocs == 0 && maps == 0 && ranges == 0 && dma_maps == 0);
+
+    fresh_shared(&uncached_rm); mem = (NvrmMem){0};
+    assert(nvrm_alloc_gpu_uncached(&uncached_rm, 4096, &mem) != 0);
+    assert(uncached_rm.live_count == 0 && allocs == 0 && maps == 0 && ranges == 0 && dma_maps == 0);
+
+    fresh(&local_rm); mem = (NvrmMem){0};
+    assert(nvrm_alloc_vram(&local_rm, 4096, &mem) == 0); /* host reserve is not discrete framebuffer policy */
+    assert(allocs == 1 && local_rm.live_count == 1);
+    assert(nvrm_free(&local_rm, &mem) == 0);
+
+    assert(setenv("CUDAPP_MEM_RESERVE_MIB", "0", 1) == 0);
+    fresh_shared(&allowed_rm); mem = (NvrmMem){0};
+    assert(nvrm_alloc_gpu_uncached(&allowed_rm, 4096, &mem) == 0);
+    assert(allocs == 1 && maps == 1 && ranges == 1 && dma_maps == 1 && allowed_rm.live_count == 1);
+    assert(nvrm_free(&allowed_rm, &mem) == 0);
+
+    unsetenv("CUDAPP_MEM_RESERVE_MIB");
+    assert(omega_gpu_platform_linux_test_set_meminfo(NULL) == 0);
+    assert(unlink(path) == 0);
+}
 static void qmd_and_submission_admission(void) {
     uint32_t q[64];
     assert(omega_ampere_build_qmd(q, 0x100000, 0x200000, 0x300000, 32, 1, 2, 1, 64, 0) == 0);
@@ -218,7 +272,7 @@ static void channel_retry_call_site(void) {
     assert(allocs == 0 && frees == 0); /* the decision itself makes no ioctl */
 }
 int main(void) {
-    class_and_bdf(); allocation_lifetime(); failed_allocation_cleanup(); qmd_and_submission_admission();
+    class_and_bdf(); allocation_lifetime(); failed_allocation_cleanup(); shared_memory_reserve(); qmd_and_submission_admission();
     channel_retry_call_site();
     puts("Ampere simulated RM allocation/class/QMD tests passed (HOST_ONLY; device NOT_RUN)");
     return 0;

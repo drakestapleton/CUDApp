@@ -151,6 +151,8 @@ struct omega_native_context;
 int  omega_gpu_live_marker(const Nvrm *rm, const void *cpu, uint64_t *mapping, uint64_t *offset,
                            struct omega_native_context **ctx);
 int  nvrm_open(Nvrm *rm);
+/* Coherent shared host memory. Both cache policies enforce CUDAPP_MEM_RESERVE_MIB
+ * before changing VA state or issuing an RM/UVM operation. */
 int  nvrm_alloc(Nvrm *rm, uint64_t size, NvrmMem *out);
 /* Local framebuffer on discrete SM86, CPU BAR mapped by RM_MAP_MEMORY. The
  * CPU and GPU views share a VA but not a cache. No system-memory fallback. */

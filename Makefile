@@ -71,6 +71,8 @@ CFLAGS ?= -std=gnu11 -Wall -Wextra -Werror -MMD -MP -D_GNU_SOURCE -O2 -Isrc \
 	-I$(NVIDIA_OPEN)/kernel-open/nvidia-uvm \
 	-I$(NVIDIA_OPEN)/src/nvidia/arch/nvalloc/unix/include \
 	-I$(PHYSICS_DIR)/third_party/aien-gpu-abi1
+# Every explicit link of nvrm.c needs the shared-host-memory admission helper.
+NVRM_RESERVE_SRCS := src/omega_gpu_mem_reserve.c
 -include $(filter-out mk/host-policy.mk,$(wildcard mk/*.mk))
 
 # sm_121 instruction encoder (CUDApp#79): om (default) = om/encoder/bw_enc_sm121.om through the generated binding

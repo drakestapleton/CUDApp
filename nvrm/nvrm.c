@@ -9,6 +9,7 @@
 #include "nvrm.h"
 #include "omega_ampere_qmd.h"
 #include "omega_gpu_chip.h"
+#include "omega_gpu_mem_reserve.h"
 #include "cpu_barrier.h"
 #include "cudapp_native.h"
 #include "nvrm_policy.h"
@@ -997,6 +998,12 @@ static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32
     if (!rm || !out || !size || rm->faulted || size > SIZE_MAX - 0xfffULL)
         return rm ? fail(rm, "invalid or overflowed allocation size") : -1;
     size = (size + 0xfff) & ~0xfffull;
+    /* Every coherent allocation reaches this boundary, including direct engine, submit, m16 and nvrm callers.
+     * Refuse shared host memory before VA state, CPU mappings or RM/UVM calls. Discrete framebuffer allocations use
+     * the separate fresh-heap policy in omega_gpu_platform_linux.c and must not consult host MemAvailable here. */
+    char reserve_diag[sizeof rm->err] = {0};
+    if (!local && omega_gpu_mem_reserve_check(size, reserve_diag, sizeof reserve_diag) != 0)
+        return fail(rm, "%s", reserve_diag[0] ? reserve_diag : "shared-memory reserve check failed");
     if (rm->live_count >= NVRM_MAX_LIVE) return fail(rm, "live allocation table full (%d)", NVRM_MAX_LIVE);
     uint64_t va = va_take(rm, size, 0x1000);
     if (!va) return fail(rm, "GPU VA exhausted: this client's VA slot is full (the next slot belongs to another client) or the VA overflowed");

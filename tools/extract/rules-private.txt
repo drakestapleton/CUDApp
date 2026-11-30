@@ -4,3 +4,5 @@
 /Users/[A-Za-z0-9._-]+
 \b[a-z0-9-]+\.(?:ts\.net|tailnet|lan|local|internal)\b
 \b(?:hs|vpn|hub)\.aienos\.com\b
+\b(?:hs|vpn|hub)\b
+\b(?:build|ci|dev|dgx|gpu|host|node|prod|runner|server|spark|stage|staging|worker)-(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b

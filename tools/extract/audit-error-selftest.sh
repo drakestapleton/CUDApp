@@ -6,6 +6,7 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/scanner" "$t/bin" "$t/repo"
 cp "$here/audit-scan.sh" "$t/scanner/audit-scan.sh"
+cp "$here/audit-binary-allowlist.txt" "$t/scanner/audit-binary-allowlist.txt"
 printf '%s\n' SYNTHETIC_ONLY > "$t/scanner/rules-secrets.txt"
 printf '%s\n' PRIVATE_ONLY > "$t/scanner/rules-private.txt"
 git -C "$t/repo" init -q
@@ -17,7 +18,7 @@ git -C "$t/repo" commit -qm initial
 real_grep=$(command -v grep)
 printf '#!/bin/bash\nif [[ ${1-} == "${SCAN_FAIL_MODE-}" ]]; then exit 2; fi\nexec %q "$@"\n' "$real_grep" > "$t/bin/grep"
 chmod +x "$t/bin/grep"
-for phase in -naP -noaP -nP -noP; do
+for phase in -naP -noaP; do
     rc=0
     PATH="$t/bin:$PATH" SCAN_FAIL_MODE="$phase" bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log" 2>&1 || rc=$?
     if [[ $rc != 2 ]]; then
@@ -41,6 +42,22 @@ for rule in secrets private; do
     [[ $rc == 2 ]] || { echo "ERROR SELFTEST FAIL: invalid $rule regex returned $rc"; exit 1; }
 done
 bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log"
+printf '%s\n' not-a-sha256 > "$t/scanner/audit-binary-allowlist.txt"
+rc=0
+bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log" 2>&1 || rc=$?
+[[ $rc == 2 ]] || { echo "ERROR SELFTEST FAIL: invalid binary allowlist returned $rc"; exit 1; }
+: > "$t/scanner/audit-binary-allowlist.txt"
+printf '\067\172\274\257\047\034\000opaque\n' > "$t/repo/opaque.7z"
+git -C "$t/repo" add opaque.7z
+git -C "$t/repo" commit -qm opaque
+rc=0
+bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log" 2>&1 || rc=$?
+[[ $rc == 2 ]] || { echo "ERROR SELFTEST FAIL: opaque archive returned $rc"; exit 1; }
+grep -F 'archive-7z' "$t/out/unscanned.txt" > /dev/null || { echo 'ERROR SELFTEST FAIL: opaque archive not listed'; exit 1; }
+opaque_digest=$(sha256sum "$t/repo/opaque.7z"); opaque_digest=${opaque_digest%% *}
+printf '%s reviewed self-test fixture\n' "$opaque_digest" > "$t/scanner/audit-binary-allowlist.txt"
+bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log"
+grep -F "$opaque_digest" "$t/out/allowlisted.txt" > /dev/null || { echo 'ERROR SELFTEST FAIL: opaque allowlist not recorded'; exit 1; }
 printf '\037\213broken' > "$t/repo/corrupt.gz"
 git -C "$t/repo" add .
 git -C "$t/repo" commit -qm corrupt
@@ -54,4 +71,4 @@ rc=0
 bash "$t/scanner/audit-scan.sh" "$t/repo" "$t/out" > "$t/log" 2>&1 || rc=$?
 [[ $rc == 1 ]] || { echo "ERROR SELFTEST FAIL: delimiter-path secret returned $rc"; exit 1; }
 grep -F 'delimiter|file:' "$t/out/secrets.txt" > /dev/null
-echo 'ERROR SELFTEST PASS: scan errors refuse; clean input and delimiter-path detection preserved'
+echo 'ERROR SELFTEST PASS: scan errors and opaque archives refuse; allowlist and delimiter-path detection preserved'

@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# One lowercase SHA-256 followed by the review reason. Opaque payloads not listed here fail the audit.

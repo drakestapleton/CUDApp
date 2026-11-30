@@ -64,11 +64,15 @@ int omega_gpu_pf_alloc_dev_locked(size_t bytes, OmegaGpuMem *out) {
                                  .gpu_cache = OMEGA_GPU_CACHE_GPU_CACHED, .align = 0x1000u, .bytes = want };
         OmegaCpuView cpu; OmegaGpuVa va; OmegaGpuBusAddr bus;
         int prc = (s && p) ? p->dma_alloc(p->ctx, s->dev, &d, &out->handle, &cpu, &va, &bus) : OMEGA_GPU_PLAT_REFUSED_ARGS;
-        if (prc != OMEGA_GPU_PLAT_OK || !cpu.ptr || cpu.len < want) {
+        if (prc != OMEGA_GPU_PLAT_OK || va.va == 0u) {
             if (prc == OMEGA_GPU_PLAT_OK) (void)p->dma_free(p->ctx, out->handle);
             char e[96]; omega_gpu_fmt(e, sizeof e, "prefill: cached alloc of %zu bytes refused (%d)", want, prc);
             omega_gpu_session_set_error(e); memset(out, 0, sizeof *out); rc = OMEGA_GPU_PF_CHIP_FAIL;
-        } else { out->kind = OMEGA_GPU_HANDLE_BUF_DATA; out->cpu = cpu.ptr; out->va = va.va; out->size = cpu.len; }
+        } else {
+            /* Device-private storage is initialized only through xfer's GPU
+             * copy kernel. Do not publish any backend-internal CPU mapping. */
+            out->kind = OMEGA_GPU_HANDLE_BUF_DATA; out->va = va.va; out->size = want;
+        }
     }
     return rc;
 }

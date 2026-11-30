@@ -398,9 +398,24 @@ int nvrm_alloc(Nvrm *rm, uint64_t size, NvrmMem *out)
     return 0;
 }
 
+int nvrm_alloc_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write)
+{
+    if (gpu_write != 0 && gpu_write != 1) return -1;
+    if (!gpu_write) fk.read_only_calls++;
+    return nvrm_alloc(rm, size, out);
+}
+
 /* Same as nvrm_alloc (the fake has no GPU cache); only counts the uncached request. */
 int nvrm_alloc_gpu_uncached(Nvrm *rm, uint64_t size, NvrmMem *out)
 {
+    fk.uncached_calls++;
+    return nvrm_alloc(rm, size, out);
+}
+
+int nvrm_alloc_gpu_uncached_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write)
+{
+    if (gpu_write != 0 && gpu_write != 1) return -1;
+    if (!gpu_write) fk.read_only_calls++;
     fk.uncached_calls++;
     return nvrm_alloc(rm, size, out);
 }
@@ -417,6 +432,11 @@ int nvrm_alloc_vram(Nvrm *rm, uint64_t size, NvrmMem *out) {
     if (!rm || !rm->discrete) return -1;
     fake_vram_allocs++;
     return nvrm_alloc_gpu_uncached(rm, size, out);
+}
+int nvrm_alloc_vram_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write) {
+    if (!rm || !rm->discrete || (gpu_write != 0 && gpu_write != 1)) return -1;
+    fake_vram_allocs++;
+    return nvrm_alloc_gpu_uncached_access(rm, size, out, gpu_write);
 }
 
 int nvrm_free(Nvrm *rm, NvrmMem *m)

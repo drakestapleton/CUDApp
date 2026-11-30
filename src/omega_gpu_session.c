@@ -333,7 +333,9 @@ int omega_gpu_session_alloc_code(size_t code_size, OmegaGpuMem *out) {
 
 void omega_gpu_session_free(OmegaGpuMem *m) {
     if (!m) return;
-    if (m->cpu) {
+    /* Device-private buffers intentionally have no CPU view; the typed handle,
+     * not cpu, is the allocation's lifetime identity. */
+    if (m->handle.generation != 0u) {
         const OmegaGpuPlatform *p = LOAD(g_p);
         uint64_t code = ses(7, LOAD(g_blocked) ? 1u : 0u, g_open ? 1u : 0u, p ? 1u : 0u, 0, 0, 0);
         if (code == 0) {

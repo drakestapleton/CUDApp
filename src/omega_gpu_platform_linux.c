@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-/* omega_gpu_platform_linux.c -- Linux REFERENCE implementation of OmegaGpuPlatform 1.1. REFERENCE ONLY: see the
+/* omega_gpu_platform_linux.c -- Linux REFERENCE implementation of OmegaGpuPlatform 1.2. REFERENCE ONLY: see the
  * header. Every driver call here is the one src/omega_gpu_session.c made directly before P07 cut C, in the same
  * order, so the launch path on GB10 under Linux is unchanged:
  *   device_open  = nvrm_open + m16_native_create_channel   (session open, before the four session buffers)
- *   dma_alloc    = nvrm_alloc_gpu_uncached                  (every session / API buffer)
+ *   dma_alloc    = rights-aware nvrm allocation             (cache class plus read-only/read-write GPU mapping)
  *   dma_free     = nvrm_free
  *   queue_open   = ctx.pb_mem = the ring buffer             (m16_native_enqueue_methods copies methods there)
  *   queue_submit = m16_native_submit_methods               (refused BUSY while the last one is unretired)
@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -458,8 +459,10 @@ static int ref_dma_alloc(void *ctx, OmegaGpuDeviceHandle dev, const OmegaGpuBuff
     plat_capture_mmap = 1;
     if (plat_cap_fd >= 0) { close(plat_cap_fd); plat_cap_fd = -1; }
 #endif
-    if ((alloc_class == 1 ? nvrm_alloc_vram(&r->m16.rm, desc->bytes, &m) :
-         alloc_class == 2 ? nvrm_alloc(&r->m16.rm, desc->bytes, &m) : nvrm_alloc_gpu_uncached(&r->m16.rm, desc->bytes, &m)) != 0) {
+    const int gpu_write = (desc->rights & OMEGA_GPU_RIGHT_GPU_WRITE) != 0u;
+    if ((alloc_class == 1 ? nvrm_alloc_vram_access(&r->m16.rm, desc->bytes, &m, gpu_write) :
+         alloc_class == 2 ? nvrm_alloc_access(&r->m16.rm, desc->bytes, &m, gpu_write) :
+                            nvrm_alloc_gpu_uncached_access(&r->m16.rm, desc->bytes, &m, gpu_write)) != 0) {
 #if !defined(CUDAPP_MIGRATION_PENDING_C_PLATFORM_LINUX) && !defined(CUDAPP_MIGRATION_PENDING_C_WAIT_MARKER)
         plat_capture_mmap = 0;
         if (plat_cap_fd >= 0) { close(plat_cap_fd); plat_cap_fd = -1; }
@@ -476,11 +479,29 @@ static int ref_dma_alloc(void *ctx, OmegaGpuDeviceHandle dev, const OmegaGpuBuff
         plat_cap_fd = -1;
     }
 #endif
+    int prot = PROT_NONE;
+    if (desc->rights & OMEGA_GPU_RIGHT_CPU_READ) prot |= PROT_READ;
+    /* Linux has no portable write-only userspace mapping. CPU_WRITE therefore
+     * carries read permission too; buffers without CPU_WRITE remain kernel-enforced read-only. */
+    if (desc->rights & OMEGA_GPU_RIGHT_CPU_WRITE) prot |= PROT_READ | PROT_WRITE;
+    if (mprotect(m.cpu, (size_t)m.size, prot) != 0) {
+        const int saved = errno;
+#if !defined(CUDAPP_MIGRATION_PENDING_C_PLATFORM_LINUX) && !defined(CUDAPP_MIGRATION_PENDING_C_WAIT_MARKER)
+        plat_drop_token(r, idx);
+#endif
+        (void)nvrm_free(&r->m16.rm, &m);
+        (void)omega_gpu_handles_close(&r->t, idx, gen, desc->kind);
+        snprintf(r->diag, sizeof r->diag, "dma_alloc: mprotect CPU rights: %s", strerror(saved));
+        ref_unlock(r);
+        return OMEGA_GPU_PLAT_REFUSED_DEVICE;
+    }
     r->mem[idx] = m;
     r->rights[idx] = desc->rights;
     r->gpu_cached[idx] = (uint8_t)cached;
     out->index = idx; out->generation = gen;
-    cpu->ptr = m.cpu; cpu->len = (size_t)m.size;
+    if (desc->rights & (OMEGA_GPU_RIGHT_CPU_READ | OMEGA_GPU_RIGHT_CPU_WRITE)) {
+        cpu->ptr = m.cpu; cpu->len = (size_t)m.size;
+    }
     gpu->va = m.va;
     ref_unlock(r);
     return OMEGA_GPU_PLAT_OK;

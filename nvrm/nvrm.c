@@ -872,7 +872,7 @@ static uint64_t va_take(Nvrm *rm, uint64_t size, uint64_t align) {
 }
 #endif
 
-static int uvm_map(Nvrm *rm, uint64_t va, uint64_t size, uint32_t hmem,
+static int uvm_map(Nvrm *rm, uint64_t va, uint64_t size, uint32_t hmem, int gpu_write,
                    uint8_t *uvm_created, uint8_t *dma_mapped) {
     UVM_CREATE_EXTERNAL_RANGE_PARAMS cr;
 #if CUDAPP_MIGRATION_PENDING_C_NVRM_STRUCT
@@ -893,11 +893,14 @@ static int uvm_map(Nvrm *rm, uint64_t va, uint64_t size, uint32_t hmem,
     d.hDma = rm->virtmem;
     d.hMemory = hmem;
     d.length = size;
-    d.flags = (NVOS46_FLAGS_PAGE_SIZE_4KB << 8) | (NVOS46_FLAGS_CACHE_SNOOP_ENABLE << 4) | (NVOS46_FLAGS_DMA_OFFSET_FIXED_TRUE << 15);
+    d.flags = (NVOS46_FLAGS_PAGE_SIZE_4KB << 8) | (NVOS46_FLAGS_CACHE_SNOOP_ENABLE << 4) |
+              (NVOS46_FLAGS_DMA_OFFSET_FIXED_TRUE << 15) |
+              (gpu_write ? 0u : NVOS46_FLAGS_ACCESS_READ_ONLY);
     d.dmaOffset = va;
 #else
     uint64_t fields[16] = {rm->root, rm->device, rm->virtmem, hmem, 0, size,
-        (NVOS46_FLAGS_PAGE_SIZE_4KB << 8) | (NVOS46_FLAGS_CACHE_SNOOP_ENABLE << 4) | (NVOS46_FLAGS_DMA_OFFSET_FIXED_TRUE << 15),
+        (NVOS46_FLAGS_PAGE_SIZE_4KB << 8) | (NVOS46_FLAGS_CACHE_SNOOP_ENABLE << 4) |
+        (NVOS46_FLAGS_DMA_OFFSET_FIXED_TRUE << 15) | (gpu_write ? 0u : NVOS46_FLAGS_ACCESS_READ_ONLY),
         0, 0, va};
     if (rm_wire(&d, sizeof d, 5, fields)) return fail(rm, "RM_MAP_MEMORY_DMA wire refused");
 #endif
@@ -916,11 +919,12 @@ static int uvm_map(Nvrm *rm, uint64_t va, uint64_t size, uint32_t hmem,
     ma.hMemory = hmem;
     ma.gpuAttributesCount = 1;
     memcpy(ma.perGpuAttributes[0].gpuUuid.uuid, rm->gpu_uuid, 16);
-    ma.perGpuAttributes[0].gpuMappingType = UvmGpuMappingTypeReadWriteAtomic;
+    ma.perGpuAttributes[0].gpuMappingType = gpu_write ? UvmGpuMappingTypeReadWriteAtomic : UvmGpuMappingTypeReadOnly;
 #else
     uint64_t uuid[2];
     memcpy(uuid, rm->gpu_uuid, sizeof uuid);
-    NS_FILL(ma, 26, va, size, 0, uuid[0], uuid[1], UvmGpuMappingTypeReadWriteAtomic,
+    NS_FILL(ma, 26, va, size, 0, uuid[0], uuid[1],
+            gpu_write ? UvmGpuMappingTypeReadWriteAtomic : UvmGpuMappingTypeReadOnly,
             1, (uint32_t)rm->fd_ctl, rm->root, hmem);
 #endif
     return uvm(rm, rm->fd_uvm, UVM_MAP_EXTERNAL_ALLOCATION, &ma, &ma.rmStatus);
@@ -936,11 +940,16 @@ static void quarantine_allocation(Nvrm *rm, uint32_t h, uint64_t va, uint64_t si
     rm->faulted = 1;
 }
 
-static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32_t gpu_cacheable, int local);
+static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32_t gpu_cacheable,
+                                   int local, int gpu_write);
 
 /* Coherent, CPU-mapped, GPU-mapped buffer at one shared virtual address. */
 int nvrm_alloc(Nvrm *rm, uint64_t size, NvrmMem *out) {
-    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_YES, 0);
+    return nvrm_alloc_access(rm, size, out, 1);
+}
+
+int nvrm_alloc_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write) {
+    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_YES, 0, gpu_write);
 }
 
 /* Same buffer, but the graphics chip does not keep it in its L2. The CPU
@@ -948,13 +957,21 @@ int nvrm_alloc(Nvrm *rm, uint64_t size, NvrmMem *out) {
  * resident chip program polling the buffer keeps reading its own L2 copy and
  * never sees the store. For memory both sides poll, not for bulk data. */
 int nvrm_alloc_gpu_uncached(Nvrm *rm, uint64_t size, NvrmMem *out) {
-    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_NO, 0);
+    return nvrm_alloc_gpu_uncached_access(rm, size, out, 1);
+}
+
+int nvrm_alloc_gpu_uncached_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write) {
+    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_NO, 0, gpu_write);
 }
 
 int nvrm_alloc_vram(Nvrm *rm, uint64_t size, NvrmMem *out) {
+    return nvrm_alloc_vram_access(rm, size, out, 1);
+}
+
+int nvrm_alloc_vram_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write) {
     if (!rm || !rm->discrete || rm->target_sm != 86)
         return rm ? fail(rm, "local framebuffer requires SM86") : -1;
-    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_NO, 1);
+    return alloc_with_cacheability(rm, size, out, NVOS32_ATTR2_GPU_CACHEABLE_NO, 1, gpu_write);
 }
 
 int nvrm_vram_info(Nvrm *rm, uint64_t *free_bytes, uint64_t *total_bytes) {
@@ -993,8 +1010,9 @@ int nvrm_vram_info(Nvrm *rm, uint64_t *free_bytes, uint64_t *total_bytes) {
     return 0;
 }
 
-static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32_t gpu_cacheable, int local) {
-    if (!rm || !out || !size || rm->faulted || size > SIZE_MAX - 0xfffULL)
+static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32_t gpu_cacheable,
+                                   int local, int gpu_write) {
+    if (!rm || !out || !size || rm->faulted || (gpu_write != 0 && gpu_write != 1) || size > SIZE_MAX - 0xfffULL)
         return rm ? fail(rm, "invalid or overflowed allocation size") : -1;
     size = (size + 0xfff) & ~0xfffull;
     if (rm->live_count >= NVRM_MAX_LIVE) return fail(rm, "live allocation table full (%d)", NVRM_MAX_LIVE);
@@ -1054,7 +1072,7 @@ static int alloc_with_cacheability(Nvrm *rm, uint64_t size, NvrmMem *out, uint32
         return fail(rm, "cpu map at 0x%lx failed: %s", (unsigned long)va, why);
     }
     uint8_t uvm_created = 0, dma_mapped = 0;
-    if (uvm_map(rm, va, size, h, &uvm_created, &dma_mapped)) {
+    if (uvm_map(rm, va, size, h, gpu_write, &uvm_created, &dma_mapped)) {
         quarantine_allocation(rm, h, va, size, cpu, uvm_created, dma_mapped);
         if (local) {
             char why[sizeof rm->err];

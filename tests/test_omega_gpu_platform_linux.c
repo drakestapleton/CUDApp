@@ -20,6 +20,7 @@
 #include "cudapp_plat_effects.h"
 
 #include <stdio.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -59,6 +60,19 @@ static OmegaGpuLaunch launch_desc(uint64_t timeout_ms) {
     OmegaGpuLaunch L = { .code_va = 0x200000000ull, .gpr_count = 64, .threads_x = 32, .grid_x = 1, .grid_y = 1,
                          .num_elements = 32, .args = ARGS, .n_args = 4, .timeout_ms = timeout_ms };
     return L;
+}
+
+static int cpu_access_faults(void *ptr, int write_access) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        volatile uint8_t *p = ptr;
+        if (write_access) *p = (uint8_t)(*p + 1u);
+        else (void)*p;
+        _exit(0);
+    }
+    int st = 0;
+    return pid > 0 && waitpid(pid, &st, 0) == pid && WIFSIGNALED(st) &&
+           (WTERMSIG(st) == SIGSEGV || WTERMSIG(st) == SIGBUS);
 }
 
 static void c_caps(void) {
@@ -144,6 +158,47 @@ static void c_reference_refusals(void) {
     EXPECT(p->dma_alloc(p->ctx, d, &data, &h, &cpu, &va, &bus) == OMEGA_GPU_PLAT_REFUSED_STALE_HANDLE);
     EXPECT(fk.free_calls == frees0);
     EXPECT(strstr(p->diag_text(p->ctx), "STALE") != NULL);
+}
+
+static void c_mapping_rights(void) {
+    fake_reset();
+    setenv("CUDAPP_MEM_RESERVE_MIB", "0", 1);
+    const OmegaGpuPlatform *p = omega_gpu_platform_linux(NULL);
+    OmegaGpuDeviceHandle d;
+    EXPECT(p->device_open(p->ctx, 0, &d) == OMEGA_GPU_PLAT_OK);
+
+    OmegaGpuBufferHandle h;
+    OmegaCpuView cpu;
+    OmegaGpuVa va;
+    OmegaGpuBufferDesc ro = {.kind = OMEGA_GPU_HANDLE_BUF_DATA,
+        .rights = OMEGA_GPU_RIGHT_CPU_READ | OMEGA_GPU_RIGHT_GPU_READ,
+        .gpu_cache = OMEGA_GPU_CACHE_GPU_UNCACHED, .bytes = 4096};
+    EXPECT(p->dma_alloc(p->ctx, d, &ro, &h, &cpu, &va, NULL) == OMEGA_GPU_PLAT_OK);
+    EXPECT(cpu.ptr != NULL && cpu.len >= ro.bytes && fk.read_only_calls == 1);
+    EXPECT(*(const volatile uint8_t *)cpu.ptr == 0x5au);
+    EXPECT(cpu_access_faults(cpu.ptr, 1));
+    EXPECT(p->dma_free(p->ctx, h) == OMEGA_GPU_PLAT_OK);
+
+    OmegaGpuBufferDesc code = {.kind = OMEGA_GPU_HANDLE_BUF_CODE,
+        .rights = OMEGA_GPU_RIGHT_CPU_READ | OMEGA_GPU_RIGHT_CPU_WRITE |
+                  OMEGA_GPU_RIGHT_GPU_READ | OMEGA_GPU_RIGHT_GPU_EXEC,
+        .gpu_cache = OMEGA_GPU_CACHE_GPU_UNCACHED, .bytes = 4096};
+    EXPECT(p->dma_alloc(p->ctx, d, &code, &h, &cpu, &va, NULL) == OMEGA_GPU_PLAT_OK);
+    EXPECT(cpu.ptr != NULL && cpu.len >= code.bytes && fk.read_only_calls == 2);
+    *(volatile uint8_t *)cpu.ptr = 0x3cu;
+    EXPECT(*(const volatile uint8_t *)cpu.ptr == 0x3cu);
+    EXPECT(p->dma_free(p->ctx, h) == OMEGA_GPU_PLAT_OK);
+
+    OmegaGpuBufferDesc private = {.kind = OMEGA_GPU_HANDLE_BUF_DATA,
+        .rights = OMEGA_GPU_RIGHT_GPU_READ | OMEGA_GPU_RIGHT_GPU_WRITE,
+        .gpu_cache = OMEGA_GPU_CACHE_GPU_CACHED, .bytes = 4096};
+    EXPECT(p->dma_alloc(p->ctx, d, &private, &h, &cpu, &va, NULL) == OMEGA_GPU_PLAT_OK);
+    EXPECT(cpu.ptr == NULL && cpu.len == 0 && va.va != 0 && fk.read_only_calls == 2);
+    EXPECT(cpu_access_faults((void *)(uintptr_t)va.va, 0));
+    EXPECT(cpu_access_faults((void *)(uintptr_t)va.va, 1));
+    EXPECT(p->dma_free(p->ctx, h) == OMEGA_GPU_PLAT_OK);
+    EXPECT(p->device_close(p->ctx, d) == OMEGA_GPU_PLAT_OK);
+    unsetenv("CUDAPP_MEM_RESERVE_MIB");
 }
 
 static void c_open_failure_text(void) {
@@ -593,6 +648,7 @@ static const Case CASES[] = {
     {"HOSTED_DEFAULT_IS_LINUX_REFERENCE", c_default_install},
     {"SAME_DRIVER_CALLS_AND_ORDER_AS_BEFORE", c_same_driver_calls},
     {"REFERENCE_REFUSALS_CACHED_POLLED_RING_STALE", c_reference_refusals},
+    {"BUFFER_RIGHTS_CONSTRAIN_ACTUAL_MAPPINGS", c_mapping_rights},
     {"OPEN_FAILURE_KEEPS_DRIVER_TEXT", c_open_failure_text},
     {"MARKER_NEVER_LATCHES_AND_PARKS", c_marker_never_latches},
     {"L2_INVAL_PREFIX_ONCE_AFTER_CACHED_HOST_WRITE", c_l2_inval_prefix_once},

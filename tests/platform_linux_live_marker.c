@@ -75,7 +75,8 @@ int main(void) {
     OmegaGpuDeviceHandle d;
     CHECK(p->device_open(p->ctx, 0, &d) == OMEGA_GPU_PLAT_OK);
     OmegaGpuBufferDesc polled = {.kind = OMEGA_GPU_HANDLE_BUF_DATA,
-                                 .rights = OMEGA_GPU_RIGHT_HOST_POLLED | OMEGA_GPU_RIGHT_CPU_READ | OMEGA_GPU_RIGHT_GPU_WRITE,
+                                 .rights = OMEGA_GPU_RIGHT_HOST_POLLED | OMEGA_GPU_RIGHT_CPU_READ |
+                                           OMEGA_GPU_RIGHT_CPU_WRITE | OMEGA_GPU_RIGHT_GPU_WRITE,
                                  .gpu_cache = OMEGA_GPU_CACHE_GPU_UNCACHED, .bytes = 4096};
     OmegaGpuBufferHandle h; OmegaCpuView cpu; OmegaGpuVa va; OmegaGpuBusAddr bus;
     CHECK(p->dma_alloc(p->ctx, d, &polled, &h, &cpu, &va, &bus) == OMEGA_GPU_PLAT_OK);

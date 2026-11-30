@@ -351,10 +351,15 @@ static void c_open_launch_close(void) {
     EXPECT((fk.desc[code.handle.index].rights & OMEGA_GPU_RIGHT_GPU_EXEC) && !(fk.desc[code.handle.index].rights & OMEGA_GPU_RIGHT_GPU_WRITE));
     omega_gpu_session_free(&code);
     EXPECT(code.cpu == NULL && fk.frees == 1);
+    OmegaGpuMem private_mem;
+    EXPECT(omega_gpu_session_alloc(4096, &private_mem) == 0);
+    private_mem.cpu = NULL; /* device-private allocations deliberately expose no CPU view */
+    omega_gpu_session_free(&private_mem);
+    EXPECT(private_mem.handle.generation == 0 && fk.frees == 2);
     omega_gpu_session_unlock();
     EXPECT(fk.locks_held == 0);
     omega_gpu_session_close();
-    EXPECT(fk.dev_closes == 1 && fk.frees == 5 && fk.t.nlive == 0);
+    EXPECT(fk.dev_closes == 1 && fk.frees == 6 && fk.t.nlive == 0);
     EXPECT(!omega_gpu_session_is_open());
 }
 

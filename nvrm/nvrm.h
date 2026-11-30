@@ -152,9 +152,13 @@ int  omega_gpu_live_marker(const Nvrm *rm, const void *cpu, uint64_t *mapping, u
                            struct omega_native_context **ctx);
 int  nvrm_open(Nvrm *rm);
 int  nvrm_alloc(Nvrm *rm, uint64_t size, NvrmMem *out);
+/* Rights-aware forms used by the platform contract. gpu_write is exactly 0
+ * for a read-only GPU mapping or 1 for the legacy read/write/atomic mapping. */
+int  nvrm_alloc_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write);
 /* Local framebuffer on discrete SM86, CPU BAR mapped by RM_MAP_MEMORY. The
  * CPU and GPU views share a VA but not a cache. No system-memory fallback. */
 int nvrm_alloc_vram(Nvrm *rm, uint64_t size, NvrmMem *out);
+int nvrm_alloc_vram_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write);
 /* Fresh driver framebuffer heap query. Never substitutes /proc/meminfo. */
 int nvrm_vram_info(Nvrm *rm, uint64_t *free_bytes, uint64_t *total_bytes);
 /* Bounds/live-identity checked CPU BAR transfers. Caller proves GPU idle before
@@ -207,4 +211,5 @@ static inline uint32_t nvrm_mthd(uint32_t subc, uint32_t mthd, uint32_t count) {
 /* As nvrm_alloc, but the graphics chip does not cache it in L2. For memory
  * that a resident chip program polls while the CPU writes it. */
 int nvrm_alloc_gpu_uncached(Nvrm *rm, uint64_t size, NvrmMem *out);
+int nvrm_alloc_gpu_uncached_access(Nvrm *rm, uint64_t size, NvrmMem *out, int gpu_write);
 #endif

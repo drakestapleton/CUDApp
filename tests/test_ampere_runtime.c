@@ -27,6 +27,7 @@ static void *sim_mmap(void *, size_t, int, int, int, off_t);
 #undef close
 #undef mmap
 static unsigned fail_stage, allocs, frees, dma_maps, dma_unmaps, ranges, range_frees, maps;
+static uint32_t last_dma_flags, last_gpu_mapping_type;
 static int sim_open(const char *path, int flags, ...) {
     (void)flags;
     assert(!strncmp(path, "/dev/nvidia", 11));
@@ -48,6 +49,7 @@ static int sim_ioctl(int fd, unsigned long request, ...) {
     }
     if (request == UVM_MAP_EXTERNAL_ALLOCATION) {
         UVM_MAP_EXTERNAL_ALLOCATION_PARAMS *p = arg;
+        last_gpu_mapping_type = p->perGpuAttributes[0].gpuMappingType;
         if (fail_stage == 5) p->rmStatus = NV_ERR_NO_MEMORY;
         return 0;
     }
@@ -74,6 +76,7 @@ static int sim_ioctl(int fd, unsigned long request, ...) {
     }
     case NV_ESC_RM_MAP_MEMORY_DMA: {
         NVOS46_PARAMETERS *p = arg;
+        last_dma_flags = p->flags;
         if (fail_stage == 4) p->status = NV_ERR_NO_MEMORY;
         else dma_maps++;
         return 0;
@@ -97,6 +100,7 @@ static void fresh(Nvrm *rm) {
     rm->fd_ctl = rm->fd_uvm = 700;
     rm->va_next = rm->va_slot_base = acquire_va_slot();
     allocs = frees = dma_maps = dma_unmaps = ranges = range_frees = maps = 0;
+    last_dma_flags = last_gpu_mapping_type = 0;
 }
 static void class_and_bdf(void) {
     static Nvrm rm;
@@ -154,6 +158,21 @@ static void allocation_lifetime(void) {
     assert(nvrm_free(&rm, &mem) == 0); /* idempotent */
     assert(frees == 1 && dma_unmaps == 1 && range_frees == 1);
     assert(nvrm_free(&rm, &stale) != 0 && frees == 1);
+}
+static void allocation_mapping_rights(void) {
+    static Nvrm rm;
+    NvrmMem mem = {0};
+    fresh(&rm); fail_stage = 0;
+    assert(nvrm_alloc_vram_access(&rm, 1, &mem, 0) == 0);
+    assert((last_dma_flags & NVOS46_FLAGS_ACCESS_READ_ONLY) != 0);
+    assert(last_gpu_mapping_type == UvmGpuMappingTypeReadOnly);
+    assert(nvrm_free(&rm, &mem) == 0);
+
+    fresh(&rm);
+    assert(nvrm_alloc_vram(&rm, 1, &mem) == 0);
+    assert((last_dma_flags & NVOS46_FLAGS_ACCESS_READ_ONLY) == 0);
+    assert(last_gpu_mapping_type == UvmGpuMappingTypeReadWriteAtomic);
+    assert(nvrm_free(&rm, &mem) == 0);
 }
 static void failed_allocation_cleanup(void) {
     static Nvrm rm;
@@ -218,7 +237,7 @@ static void channel_retry_call_site(void) {
     assert(allocs == 0 && frees == 0); /* the decision itself makes no ioctl */
 }
 int main(void) {
-    class_and_bdf(); allocation_lifetime(); failed_allocation_cleanup(); qmd_and_submission_admission();
+    class_and_bdf(); allocation_mapping_rights(); allocation_lifetime(); failed_allocation_cleanup(); qmd_and_submission_admission();
     channel_retry_call_site();
     puts("Ampere simulated RM allocation/class/QMD tests passed (HOST_ONLY; device NOT_RUN)");
     return 0;

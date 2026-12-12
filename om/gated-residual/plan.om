@@ -1,0 +1,86 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Shape words: 0 kernel,1 hidden,2 streams,3 elements,4 epsilon bits,5..7 reserved zero.
+note Kernels: 0 HCNORM,1 HCSILU,2 HCMIX,3 HCWRITE. A field its kernel does not use must be zero.
+note Plan words: 0..2 argument buffer bytes,3 grid x,4 grid y,5 threads per CTA,
+note 6 index of the written buffer,7 shared bytes,8 buffers,9 scalar words,10 scalar word,
+note 11 one when the written buffer is also read.
+note Every refusal returns before the first plan word is written.
+fn gr_plan s view ulong 8 p edit ulong 16 to ulong
+for i ulong 16
+put p i 0
+end
+k = get s 0
+h = get s 1
+st = get s 2
+if or gt k 3 ne get s 5 0
+ret 1
+end
+if or ne get s 6 0 ne get s 7 0
+ret 1
+end
+if or eq st 0 gt st 16
+ret 1
+end
+if eq k 1
+if or ne h 0 ne get s 4 0
+ret 1
+end
+n = get s 3
+if or eq n 0 gt n 1073741824
+ret 1
+end
+put p 0 mul n 4
+put p 1 mul n 4
+put p 3 div add n 31 32
+put p 4 1
+put p 5 32
+put p 6 1
+put p 8 2
+put p 9 1
+put p 10 n
+ret 0
+end
+if or eq h 0 gt h 8192
+ret 1
+end
+if or ne and h 255 0 ne get s 3 0
+ret 1
+end
+if eq k 0
+if or lt get s 4 8388608 ge get s 4 2139095040
+ret 1
+end
+else
+if ne get s 4 0
+ret 1
+end
+end
+wide = mul mul h st 4
+put p 0 wide
+put p 3 div h 32
+put p 4 1
+put p 5 32
+put p 8 3
+if eq k 0
+put p 1 wide
+put p 2 wide
+put p 3 st
+put p 5 256
+put p 6 2
+put p 7 128
+put p 9 1
+put p 10 get s 4
+ret 0
+end
+if eq k 2
+put p 1 wide
+put p 2 mul h 4
+put p 6 2
+ret 0
+end
+put p 1 mul h 4
+put p 2 mul st 4
+put p 4 st
+put p 11 1
+ret 0
+end

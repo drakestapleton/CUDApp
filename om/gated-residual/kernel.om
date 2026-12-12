@@ -1,0 +1,201 @@
+note SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+note Qwen3.8-Flash-Next gated-residual glue, f32. Root kinds: 0 HCNORM,1 HCSILU,2 HCMIX,3 HCWRITE.
+note Argument words start at c0[896]; layouts are in src/omega_gpu_gated_residual_api.h.
+note Vregs: 0 tid,1 CTA x,2..4 argument pointer pairs,5..7 address pairs,8 element index,
+note 9 linear index or count,10 loaded value or warp,11 abs bits or lane,12 bounded abs or shared address,
+note 13 constant scratch,14 exp or rsqrt,15 reciprocal or product,16 sigmoid or weight,17 tmp,
+note 18 accumulator or result,19 one,20 second loaded value or epsilon,21 CTA y,22.. HCNORM values.
+note Scheduling is the read-only attn-any emitter's: fixed stall, loads and stores serialized.
+fn gr_begin x edit ulong 8192 m edit ulong 512 count ulong to void
+for i ulong count
+k = ulong 1
+if and ge i 2 le i 7
+k = ulong 2
+end
+v = aa_v m k
+end
+put m 2 1
+put m 320 2
+aa_i x m 7 aa_rg 0 AN AN AN 856 260
+aa_i x m 3 aa_rg 0 AN AN AN 33 2
+aa_i x m 3 aa_rg 1 AN AN AN 37 2
+end
+fn gr_scale x edit ulong 8192 m edit ulong 512 d ulong n ulong to void
+note d = d * (1/n), the reciprocal rounded once to f32 at code generation. Exact for a power of two.
+f = div f32 1.0 f32 n
+aa_mov x m 13 ulong bitcast uint f
+aa_bin x m 32 d d 13
+end
+fn gr_sig x edit ulong 8192 m edit ulong 512 v ulong to void
+note Vreg 16 = sigmoid(v). e = exp(-min(|v|,80)), forced to exact zero at |v| >= 80, so no
+note intermediate overflows. Nonnegative v: 1/(1+e). Negative v (sign bit set): e/(1+e).
+aa_i x m 18 aa_rg 11 v AN AN 2147483647 0
+aa_mov x m 13 ulong bitcast uint 80.0f32
+aa_bin x m 36 12 11 13
+aa_mov x m 13 ulong bitcast uint -1.442695041f32
+aa_bin x m 32 14 12 13
+aa_i x m 47 aa_rg 14 14 AN AN 0 2
+aa_mov x m 13 ulong bitcast uint 80.0f32
+aa_cmp x m 11 13
+aa_mov x m 14 0
+aa_pred x m 2
+aa_mov x m 13 ulong bitcast uint 1.0f32
+aa_bin x m 30 15 13 14
+aa_i x m 40 aa_rg 15 15 AN AN 0 2
+aa_mad x m 16 15 1 AN
+aa_mov x m 13 2147483648
+aa_cmp x m v 13
+aa_bin x m 32 16 14 15
+aa_pred x m 2
+end
+fn gr_norm x edit ulong 8192 m edit ulong 512 hidden ulong streams ulong to void
+note One CTA of 256 threads per stream. Thread t owns elements t, t+256, ... of its stream.
+vals = div hidden 256
+gr_begin x m add 22 vals
+aa_i x m 5 aa_rg 2 AN AN AN 896 2
+aa_i x m 5 aa_rg 3 AN AN AN 904 2
+aa_i x m 5 aa_rg 4 AN AN AN 912 2
+aa_i x m 4 aa_rg 20 AN AN AN 920 2
+aa_mad x m 9 1 hidden 0
+aa_addr x m 5 9 4 2
+for k ulong vals
+aa_load x m add 22 k 5 mul k 1024 0
+end
+aa_bin x m 32 18 22 22
+for k ulong sub vals 1
+xr = add 23 k
+aa_i x m 33 aa_rg 18 xr xr 18 0 0
+end
+note Sum of squares over the warp (every lane ends with the same total), then over the CTA:
+note lane 0 of each warp stores its partial at shared[4*warp]; after BAR.SYNC every thread adds the 8.
+for j ulong 5
+aa_i x m 60 aa_rg 17 18 AN AN shr ulong 16 j 2
+aa_bin x m 30 18 18 17
+end
+aa_i x m 17 aa_rg 10 0 AN AN 5 0
+aa_i x m 18 aa_rg 11 0 AN AN 31 0
+aa_mad x m 12 10 4 AN
+aa_mov x m 19 1
+aa_cmp x m 11 19
+aa_i x m 50 aa_rg AN 12 18 AN 0 1539
+aa_i x m 48 aa_rg AN AN AN AN 0 0
+aa_mov x m 12 0
+aa_i x m 49 aa_rg 18 12 AN AN 0 2
+for i ulong 7
+aa_mov x m 12 mul add i 1 4
+aa_i x m 49 aa_rg 17 12 AN AN 0 2
+aa_bin x m 30 18 18 17
+end
+note rsqrt(sum * (1/hidden) + epsilon). The weight buffer is already folded to (1 + w).
+f = div f32 1.0 f32 hidden
+aa_mov x m 13 ulong bitcast uint f
+aa_i x m 33 aa_rg 14 18 13 20 0 0
+aa_i x m 41 aa_rg 14 14 AN AN 0 2
+aa_addr x m 6 9 4 3
+aa_addr x m 7 9 4 4
+for k ulong vals
+aa_load x m 16 6 mul k 1024 0
+aa_bin x m 32 15 add 22 k 14
+aa_bin x m 32 15 15 16
+aa_i x m 12 aa_rg AN 7 15 AN mul k 1024 3
+end
+aa_i x m 45 aa_rg AN AN AN AN 0 5
+end
+fn gr_silu x edit ulong 8192 m edit ulong 512 streams ulong to void
+note One warp per CTA, one element per lane. Tail lanes exit before addressing.
+gr_begin x m 22
+aa_i x m 5 aa_rg 2 AN AN AN 896 2
+aa_i x m 5 aa_rg 3 AN AN AN 904 2
+aa_i x m 4 aa_rg 9 AN AN AN 912 2
+aa_mad x m 8 1 32 0
+aa_cmp x m 8 9
+aa_i x m 45 aa_rg AN AN AN AN 0 5
+aa_pred x m 2
+aa_addr x m 5 8 4 2
+aa_addr x m 6 8 4 3
+aa_load x m 10 5 0 0
+gr_scale x m 10 streams
+gr_sig x m 10
+aa_bin x m 32 18 10 16
+aa_i x m 12 aa_rg AN 6 18 AN 0 3
+aa_i x m 45 aa_rg AN AN AN AN 0 5
+end
+fn gr_mix x edit ulong 8192 m edit ulong 512 hidden ulong streams ulong to void
+note One warp per CTA, element block*32+lane. hidden is a multiple of 32: no tail lanes.
+gr_begin x m 22
+aa_i x m 5 aa_rg 2 AN AN AN 896 2
+aa_i x m 5 aa_rg 3 AN AN AN 904 2
+aa_i x m 5 aa_rg 4 AN AN AN 912 2
+aa_mad x m 8 1 32 0
+aa_addr x m 5 8 4 2
+aa_addr x m 6 8 4 3
+for s ulong streams
+off = mul mul s hidden 4
+aa_load x m 10 5 off 0
+aa_load x m 20 6 off 0
+gr_sig x m 10
+if eq s 0
+aa_bin x m 32 18 16 20
+else
+aa_i x m 33 aa_rg 18 16 20 18 0 0
+end
+end
+gr_scale x m 18 streams
+aa_addr x m 7 8 4 4
+aa_i x m 12 aa_rg AN 7 18 AN 0 3
+aa_i x m 45 aa_rg AN AN AN AN 0 5
+end
+fn gr_write x edit ulong 8192 m edit ulong 512 hidden ulong streams ulong to void
+note One warp per CTA; CTA x is the element block, CTA y the stream. In place on h.
+gr_begin x m 22
+aa_i x m 3 aa_rg 21 AN AN AN 38 2
+aa_i x m 5 aa_rg 2 AN AN AN 896 2
+aa_i x m 5 aa_rg 3 AN AN AN 904 2
+aa_i x m 5 aa_rg 4 AN AN AN 912 2
+aa_mad x m 8 1 32 0
+aa_mad x m 9 21 hidden 8
+aa_addr x m 5 9 4 2
+aa_addr x m 6 8 4 3
+aa_addr x m 7 21 4 4
+aa_load x m 20 7 0 0
+gr_scale x m 20 streams
+gr_sig x m 20
+note The injection weight is 2 * sigmoid(j / streams).
+aa_bin x m 30 16 16 16
+aa_load x m 10 6 0 0
+aa_load x m 18 5 0 0
+aa_i x m 33 aa_rg 18 10 16 18 0 0
+aa_i x m 12 aa_rg AN 5 18 AN 0 3
+aa_i x m 45 aa_rg AN AN AN AN 0 5
+end
+fn gated_residual kind ulong hidden ulong streams ulong mutant ulong x edit ulong 8192 m edit ulong 512 to ulong
+for i ulong 512
+put m i 0
+end
+if or or gt kind 3 ne mutant 0 or eq streams 0 gt streams 16
+ret 1
+end
+if eq kind 1
+if ne hidden 0
+ret 1
+end
+gr_silu x m streams
+else
+if or or eq hidden 0 gt hidden 8192 ne and hidden 255 0
+ret 1
+end
+if eq kind 0
+gr_norm x m hidden streams
+end
+if eq kind 2
+gr_mix x m hidden streams
+end
+if eq kind 3
+gr_write x m hidden streams
+end
+end
+if ne get m 4 0
+ret 2
+end
+ret 0
+end

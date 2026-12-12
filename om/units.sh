@@ -90,6 +90,9 @@ if [ -z "${OMEGA_UNITS:-}" ]; then
     UNITS="$UNITS dnn_activations=om/attn-any/emit.om,om/dnn-activations/kernel.om dnn_activations_plan=om/dnn-activations/plan.om"
 fi
 if [ -z "${OMEGA_UNITS:-}" ]; then
+    UNITS="$UNITS gated_residual=om/attn-any/emit.om,om/gated-residual/kernel.om gated_residual_plan=om/gated-residual/plan.om"
+fi
+if [ -z "${OMEGA_UNITS:-}" ]; then
   UNITS="$UNITS cg_attn=om/codegen/cg_attn_emit.om,om/codegen/cg_attn.om cg_pattn=om/codegen/cg_pattn_emit.om,om/codegen/cg_pattn.om"
 fi
 if [ -z "${OMEGA_UNITS:-}" ]; then
